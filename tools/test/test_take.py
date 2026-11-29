@@ -212,6 +212,71 @@ class TakeTest(unittest.TestCase):
         self.assertFalse((self.room / "SESSIONS.md").exists())
         self.assertEqual(tree(self.set)["a.txt"][1], b"alpha\n")
 
+    def test_take_refuses_ambiguous_link_paths_and_targets_before_readback(self) -> None:
+        for name, target in (("link -> name", "target"), ("link", "target -> name"),
+                             ("link ->", "target"), ("link", "-> target")):
+            link = self.set / name
+            link.symlink_to(target)
+            before = tree(self.set)
+            try:
+                with self.subTest(name=name, target=target), patch.object(pack, "manifest_of") as readback:
+                    with self.assertRaisesRegex(pack.Refused, "ambiguous separator"):
+                        self.do_take(self.set)
+                    readback.assert_not_called()
+                    self.assertEqual(tree(self.set), before)
+                    self.assertEqual(list((self.room / "archives/sessions").iterdir()), [])
+                    self.assertFalse((self.room / "SESSIONS.md").exists())
+            finally:
+                link.unlink()
+
+    def test_take_refuses_control_bytes_in_all_payload_fields_and_source_names(self) -> None:
+        for char in ("\n", "\r", "\t", "\x1b", "\x7f"):
+            tag = "bad" + char
+            for kind in ("file", "folder", "link name", "link target", "loose source", "folder source"):
+                base = self.out if kind.endswith("source") else self.set
+                path = base / ("bad-link" if kind == "link target" else tag)
+                if kind in ("file", "loose source"):
+                    path.touch()
+                elif kind in ("folder", "folder source"):
+                    path.mkdir()
+                else:
+                    path.symlink_to(tag if kind == "link target" else "target")
+                try:
+                    source = path if kind.endswith("source") else self.set
+                    with self.subTest(char=char, kind=kind), patch.object(pack, "manifest_of") as readback:
+                        with self.assertRaisesRegex(pack.Refused, "control byte"):
+                            self.do_take(source, set_name="invented-take")
+                        readback.assert_not_called()
+                        lane = self.room / "archives/sessions"
+                        self.assertEqual(list(lane.iterdir()) if lane.exists() else [], [])
+                        self.assertFalse((self.room / "SESSIONS.md").exists())
+                finally:
+                    path.rmdir() if kind in ("folder", "folder source") else path.unlink()
+
+    def test_take_readback_refuses_an_invalid_link_and_keeps_the_prior_head(self) -> None:
+        self.do_take(self.out / "one.md", set_name="earlier")
+        head = self.room / "SESSIONS.md"
+        head_before = head.read_bytes()
+        before = tree(self.set)
+        copy_tree = take.copy_tree
+        for link_target, reason in (("target -> name", "ambiguous separator"), ("target\nname", "control byte")):
+            def changed(source, dest):
+                result = copy_tree(source, dest)
+                (dest / "test-link").symlink_to(link_target)
+                return result
+
+            args = ["--room", str(self.room), str(self.set), "--owner", "zebra-keeper", "--operation", "invented"]
+            out, err = io.StringIO(), io.StringIO()
+            with self.subTest(reason=reason), patch.object(take, "copy_tree", side_effect=changed), \
+                    redirect_stdout(out), redirect_stderr(err):
+                self.assertEqual(take.main(args), 2)
+            self.assertEqual(out.getvalue(), "")
+            self.assertEqual(len(err.getvalue().splitlines()), 1)
+            self.assertIn(reason, err.getvalue())
+            self.assertEqual(head.read_bytes(), head_before)
+            self.assertEqual(len(list((self.room / "archives/sessions").iterdir())), 1)
+            self.assertEqual(tree(self.set), before)
+
     def test_take_refuses_ancestors_before_scanning_or_creating_a_set(self) -> None:
         with pack.writer_lock(self.room):
             pass

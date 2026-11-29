@@ -78,24 +78,24 @@ def copy_tree(source: Path, dest: Path) -> tuple[bytes, int, int]:
         pack.no_link_path(base)
         target = dest / base.relative_to(source)
         for sub in list(subfolders):
+            pack.manifest_bytes(sub)
             if (base / sub).is_symlink():            # a link to a folder is an entry, not a folder to enter
                 subfolders.remove(sub)
                 names.append(sub)
         for sub in subfolders:
             (target / sub).mkdir(mode=0o700)
         if not subfolders and not names and base != source:
-            rel = os.fsencode(base.relative_to(source).as_posix())
+            rel = pack.manifest_bytes(base.relative_to(source).as_posix())
             lines.append((rel, b"dir  0  " + rel + b"/"))
         for name in names:
             path = base / name
-            rel = os.fsencode(path.relative_to(source).as_posix())
-            if b"\n" in rel:
-                raise Refused(f"a path holds a line break: {path!r}")
+            rel = pack.manifest_bytes(path.relative_to(source).as_posix())
             mode = os.lstat(path).st_mode
             if stat.S_ISLNK(mode):
                 link = os.readlink(path)
+                row = pack.manifest_link(rel, link)
                 os.symlink(link, target / name)
-                lines.append((rel, b"link  0  " + rel + b" -> " + os.fsencode(link)))
+                lines.append((rel, row))
             elif stat.S_ISREG(mode):
                 digest, size = copy_file(path, target / name)
                 lines.append((rel, f"{digest}  {size}  ".encode("ascii") + rel))
@@ -190,6 +190,7 @@ def take(room: Path, sources: list[str], owner: str, operation: str, title: str 
         raise Refused("nothing named to take")
     paths: list[Path] = []
     for source in sources:
+        pack.manifest_bytes(source)
         path = Path(source)
         if not path.is_absolute():
             raise Refused(f"{source!r}: give an absolute path")
@@ -214,7 +215,7 @@ def take(room: Path, sources: list[str], owner: str, operation: str, title: str 
     name = set_name or (paths[0].name if one_folder else None)
     if not name:
         raise Refused("loose files need --set-name")
-    if not pack.NAME.match(name):
+    if not pack.NAME.fullmatch(name):
         raise Refused(f"the set's name {name!r}: letters, digits, dot, dash and underscore only; give --set-name")
     if owner not in pack.registry_keys(room):
         raise Refused(f"--owner {owner!r}: the registry holds no such key")

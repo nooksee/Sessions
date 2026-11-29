@@ -648,6 +648,75 @@ class PackTest(unittest.TestCase):
         self.assertTrue((case / "folder-link").is_symlink())
         self.assertEqual((outside / "not-in-the-set.txt").read_bytes(), b"not part of the set")
 
+    def test_manifest_rejects_an_ambiguous_separator_on_either_side(self) -> None:
+        case = self.room / "storage/active/zebra-20260101"
+        parent = case / "folder -> name"
+        parent.mkdir()
+        for name, target in (("link -> name", "target"), ("link", "target -> name"),
+                             ("link ->", "target"), ("link", "-> target"),
+                             ("folder -> name/nested", "target")):
+            link = case / name
+            link.symlink_to(target)
+            try:
+                with self.subTest(name=name, target=target), self.assertRaisesRegex(pack.Refused, "ambiguous separator"):
+                    pack.manifest_of(case)
+            finally:
+                link.unlink()
+
+    def test_manifest_rejects_controls_in_file_folder_and_link_fields(self) -> None:
+        case = self.room / "storage/active/zebra-20260101"
+        for byte in (*range(1, 32), 127):
+            tag = "test" + chr(byte)
+            for kind in ("file", "folder", "link name", "link target"):
+                path = case / ("bad-link" if kind == "link target" else tag)
+                if kind == "file":
+                    path.touch()
+                elif kind == "folder":
+                    path.mkdir()
+                else:
+                    path.symlink_to(tag if kind == "link target" else "target")
+                try:
+                    with self.subTest(byte=byte, kind=kind), self.assertRaisesRegex(pack.Refused, "control byte"):
+                        pack.manifest_of(case)
+                finally:
+                    path.rmdir() if kind == "folder" else path.unlink()
+
+    def test_pack_and_verify_refuse_bad_link_fields_on_one_line(self) -> None:
+        case = self.room / "storage/active/zebra-20260101"
+        args = ["--room", str(self.room)]
+        link = case / "test-link"
+        link.symlink_to("target\rname")
+        before = tree(case)
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(pack.main(args + ["pack", case.name, "--owner", "zebra-keeper", "--operation", "invented"]), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(err.getvalue().splitlines(), ["refused: a manifest link target contains a control byte"])
+        self.assertEqual(tree(case), before)
+        self.assertFalse((self.room / "SESSIONS.md").exists())
+        self.assertEqual(list((self.room / "archives/sessions").iterdir()), [])
+        link.unlink()
+        final = self.do_pack(case.name)
+        (final / "payload/test-link").symlink_to("target -> name")
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(pack.main(args + ["verify", final.name]), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(err.getvalue().splitlines(), ["refused: a manifest link path or target has an ambiguous separator"])
+
+    def test_manifest_preserves_ordinary_non_ascii_bytes_and_nonlink_separators(self) -> None:
+        case = self.room / "storage/active/zebra-20260101"
+        name = "file -> \u00dc"
+        contents = b"invented contents"
+        (case / name).write_bytes(contents)
+        (case / "dir -> name").mkdir()
+        (case / "test-link").symlink_to("target\u00dc")
+        manifest, _, _ = pack.manifest_of(case)
+        row = f"{hashlib.sha256(contents).hexdigest()}  {len(contents)}  ".encode() + os.fsencode(name)
+        self.assertIn(row + b"\n", manifest)
+        self.assertIn(b"dir  0  dir -> name/\n", manifest)
+        self.assertIn(b"link  0  test-link -> " + os.fsencode("target\u00dc") + b"\n", manifest)
+
     def test_binary_routes_readers_and_preserves_fault_status(self) -> None:
         final = self.do_pack("zebra-20260101")
         argv = [sys.executable, "-I", "-B", str(HERE.parents[1] / "ops/bin/pack"), "--room", str(self.room)]
