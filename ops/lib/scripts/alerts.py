@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """Edge-triggered alert layer for the clinic rounds report.
 
-The two checker scripts (check_codex_token_health.py,
-check_claude_session_health.py) are level-triggered: they report the CURRENT
-verdict of every session on every run. Notifying on that raw output every
-15 minutes means a chronic, already-reviewed condition (e.g. Addition sitting
-at "rotate-soon" because it is 33 MB of real conversation) re-alerts forever.
+The telemetry and vitals checkers report the current verdict every run.
+Notifying on that raw output every 15 minutes would repeat chronic flags.
 
 This script parses both checkers' text reports, diffs each patient's verdict
 against the last run (state file), and decides whether a DESKTOP alert is
@@ -42,11 +39,12 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # The panel imports the ward naming code without writing beside it.
+
 SESSIONS = Path(__file__).resolve().parents[3]   # the room, resolved as gauge.py does
 STATE_FILE = SESSIONS / "logs" / "clinic-alert-state.json"
 # The resident registry names each registered body as "Role (Person)". The
-# desktop popup speaks those names; the state keys and the log keep the raw
-# patient identifiers, so renaming never makes an old flag look new.
+# desktop popup speaks those names; state keys retain the ward report labels.
 REGISTRY = SESSIONS / "ops" / "etc" / "resident-identities.json"
 CODEX_HOME = Path.home() / ".codex"
 # Every other root check_codex_token_health.py watches, so a helper flagged
@@ -60,6 +58,7 @@ SEVERITY = {
     "healthy": 0,
     "rotate-soon": 1,
     "treat-images": 1,
+    "capacity-unknown": 1,
     # A treadmill session is losing history steadily rather than facing an
     # imminent failure. It ranks with rotate-soon: act, but it is not an
     # emergency.
@@ -91,8 +90,9 @@ CODEX_VERDICT = re.compile(r"^\s*verdict:\s*(\S+)")
 # at the very next column addition. Counting columns is the defect; matching a
 # value that must be a real verdict is the fix, because an unrecognised verdict
 # now fails to match loudly instead of matching the wrong field quietly.
+CLAUDE_DATA = re.compile(r"^\s*\S+MB\s+")
 CLAUDE_ROW = re.compile(
-    r"^\s*\S+MB\s+.*?\s+(" + "|".join(sorted(SEVERITY, key=len, reverse=True)) + r")\s+(\S.*)$"
+    r"^\s*\S+MB\s+.*?\s+(" + "|".join(sorted(SEVERITY, key=len, reverse=True)) + r")\s+(\S.* / \S+)$"
 )
 
 
@@ -111,13 +111,15 @@ def parse_codex(text: str) -> dict[str, str]:
     return out
 
 
-def parse_claude(text: str) -> dict[str, str]:
+def parse_claude(text: str, *, strict: bool = False) -> dict[str, str]:
     out = {}
-    for line in text.splitlines():
+    for number, line in enumerate(text.splitlines(), 1):
         m = CLAUDE_ROW.match(line)
         if m:
             verdict, label = m.group(1), m.group(2).strip()
             out[f"claude:{label}"] = verdict
+        elif strict and CLAUDE_DATA.match(line):
+            raise ValueError(f"malformed Claude ward row {number}")
     return out
 
 
@@ -128,6 +130,7 @@ PLAIN = {
     "healthy": "healthy",
     "rotate-soon": "needs rotation soon",
     "treat-images": "carrying heavy images",
+    "capacity-unknown": "context fullness unknown",
     "compact-treadmill": "compacting repeatedly",
     "CRITICAL": "critical",
     "CRITICAL-window-exhausted": "critical, context window exhausted",
@@ -278,9 +281,8 @@ PANEL_NAME = "clinic-panel.json"      # beside STATE_FILE, so it follows whereve
 PANEL_SCHEMA = "clinic-panel/1"
 CLAUDE_PROJECTS = None                # the Claude live store; None is vitals.PROJECTS_ROOT
 BINDINGS = ("one-live-body", "missing", "ambiguous", "unknown", "archived")
-CLINIC_DOMAIN = ("clinic ward verdict (file size, media, compaction and carry, and context percentage "
-                 "as each ward measures them)")
-SIGNALS_NOT_JOINED = ("context pressure from the gauge", "scheduler operation", "product-source drift")
+CLINIC_DOMAIN = "clinic ward verdict (context capacity, compaction and media as each ward measures them)"
+SIGNALS_NOT_JOINED = ("separate gauge ledger readings", "scheduler operation", "product-source drift")
 
 
 def extra_codex_roots() -> list[Path]:
@@ -302,9 +304,9 @@ def _age(path: Path, now: datetime.datetime) -> int | None:
         return None
 
 
-def body_index(codex_home: Path, extra: list, claude_projects: Path, room_name) -> tuple[dict, dict]:
+def body_index(codex_home: Path, extra: list, claude_projects: Path, patient_label, claude_bodies) -> tuple[dict, dict]:
     """Physical bodies by the label a ward report gives them: file names only, never content.
-    Returns (codex: file name -> [(location, ward)], claude: "room / prefix" -> [(file name, ward)])."""
+    Returns (codex: file name -> [(location, ward)], claude: "name / prefix" -> [(file name, ward)])."""
     codex = {}
     roots = [(codex_home / "sessions", "live", "codex-host-live")]
     roots += [(root, "live", "codex-vm-live") for root in extra]
@@ -315,11 +317,8 @@ def body_index(codex_home: Path, extra: list, claude_projects: Path, room_name) 
                 if path.is_file() and not path.is_symlink():
                     codex.setdefault(path.name, []).append((location, ward))
     claude = {}
-    if claude_projects.is_dir():
-        for path in sorted(claude_projects.glob("*/*.jsonl")):
-            if path.is_file() and not path.is_symlink():
-                claude.setdefault(f"{room_name(path.parent.name)} / {path.name[:20]}", []).append(
-                    (path.name, "claude-live-store"))
+    for path in claude_bodies(claude_projects):
+        claude.setdefault(patient_label(path), []).append((path.name, "claude-live-store"))
     return codex, claude
 
 
@@ -376,7 +375,12 @@ def build_panel(current: dict, reports: dict, registry_path: Path, now: datetime
     rows = [r for r in identities if isinstance(r, dict) and isinstance(r.get("key"), str) and r["key"]]
     keys = [r["key"] for r in rows]
     vitals = _vitals()
-    codex, claude = body_index(codex_home, extra, claude_projects or vitals.PROJECTS_ROOT, vitals.room_name)
+    claude_names = vitals.claude_names(identities)
+    try:
+        codex, claude = body_index(codex_home, extra, claude_projects or vitals.PROJECTS_ROOT,
+                                   lambda path: vitals.patient_label(path, claude_names), vitals.claude_bodies)
+    except vitals.ClaudeStoreError as exc:
+        return {**panel, "status": f"unavailable ({exc})", "residents": None, "inventories": None}
     on_disk = bodies_by_session(codex, claude)
     bound = {}        # (provider, native) -> [(pid, location, ward)]
     for pid in sorted(current):
@@ -520,7 +524,11 @@ def main() -> int:
 
     current = {}
     current.update(parse_codex(codex_text))
-    current.update(parse_claude(claude_text))
+    try:
+        current.update(parse_claude(claude_text, strict=True))
+    except ValueError as exc:
+        print(f"alerts: {exc}", file=sys.stderr)
+        return 2
 
     prev = {}
     if STATE_FILE.exists():
@@ -576,6 +584,7 @@ def main() -> int:
         "rotate-soon",
         "compact-treadmill",
         "treat-images",
+        "capacity-unknown",
         "healthy",
     )
     present = set(current.values())
@@ -595,6 +604,8 @@ def main() -> int:
         )
     elif counts["treat-images"]:
         next_action = f"treat images on {counts['treat-images']} session(s)"
+    elif counts.get("capacity-unknown"):
+        next_action = "check context usage for session(s) with unknown fullness"
     else:
         next_action = "none"
     aggregate = {
@@ -620,6 +631,7 @@ def main() -> int:
         if v in (
             "rotate-soon",
             "treat-images",
+            "capacity-unknown",
             "compact-treadmill",
             "CRITICAL",
             "CRITICAL-window-exhausted",

@@ -1,21 +1,13 @@
 #!/usr/bin/env python3
-"""Smoke test for ops/lib/scripts/rounds.sh, ported from Scripts/session_health_rounds.sh on 2026-11-01.
-
-The legacy script came without a test suite. This suite proves only that the
-ported copy is present and compiles; it runs nothing, reads no body and writes
-nothing. Behavior cases: [PLACEHOLDER: behavior cases on synthetic inputs,
-owner: the writer the Integrator names for rounds]. Run:
-
-    python3 -I -B tools/test/test_rounds.py
-"""
-import py_compile
+"""Static rounds wrapper and unit checks; no service or collector is run."""
+import configparser
 import subprocess
-import sys
-import tempfile
 import unittest
 from pathlib import Path
 
-TOOL = Path(__file__).resolve().parents[2] / "ops" / "lib" / "scripts" / "rounds.sh"
+ROOM = Path(__file__).resolve().parents[2]
+TOOL = ROOM / "ops/lib/scripts/rounds.sh"
+UNITS = ROOM / "ops/src/units"
 
 
 class SmokeTest(unittest.TestCase):
@@ -34,6 +26,27 @@ class SmokeTest(unittest.TestCase):
         for removed in ("check_resident_center_drift", "DRIFT_", "Control-Runtime", "/media/"):
             self.assertNotIn(removed, text)
         self.assertIn('if [ "${ANY_CRITICAL:-0}" = "1" ]; then', text)
+
+    def test_service_template_runs_the_room_wrapper(self):
+        service = configparser.ConfigParser(interpolation=None)
+        service.read_string((UNITS / "session-health-rounds.service").read_text())
+        self.assertEqual(service["Service"]["Type"], "oneshot")
+        self.assertEqual(service["Service"]["ExecStart"], '/bin/bash "@SESSIONS_ROOT@/ops/lib/scripts/rounds.sh"')
+        self.assertNotIn("User", service["Service"])
+
+    def test_timer_template_names_the_service_and_quarter_hours(self):
+        timer = configparser.ConfigParser(interpolation=None)
+        timer.read_string((UNITS / "session-health-rounds.timer").read_text())
+        self.assertEqual(timer["Timer"]["OnCalendar"], "*:0/15")
+        self.assertEqual(timer["Timer"]["Unit"], "session-health-rounds.service")
+        self.assertEqual(timer["Install"]["WantedBy"], "timers.target")
+
+    def test_unit_texts_hold_one_slot_and_no_host_path(self):
+        units = [(UNITS / f"session-health-rounds.{suffix}").read_text() for suffix in ("service", "timer")]
+        self.assertEqual(sum(text.count("@SESSIONS_ROOT@") for text in units), 1)
+        for text in units:
+            for host_root in ("/media/", "/home/", "Control-Runtime"):
+                self.assertNotIn(host_root, text)
 
 if __name__ == "__main__":
     unittest.main()

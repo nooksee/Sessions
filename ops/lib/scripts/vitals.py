@@ -1,53 +1,35 @@
 #!/usr/bin/env python3
-"""Report health for Claude Code session JSONL files.
+"""Read-only Claude clinic: current fullness, compaction damage and media.
 
-Claude Code transcripts do not carry Codex-style token telemetry, so this
-measures the proxies that actually predict a Claude session's failure mode:
-
-- file bytes: the whole transcript is re-read every turn.
-- image payload: base64 image blocks are re-processed every turn and are the
-  #1 cause of Claude "HAL-9000" degradation (see the Addition case,
-  archives/receipts/addition-claude-image-elision-20260716.md). Tracked separately.
-- rows and user/assistant turn counts.
-- compaction telemetry: count of `compact_boundary` rows, and the carry ratio
-  postTokens/preTokens of the most recent compaction. Added 2026-08-05.
-
-Claude Code does carry Codex-style compaction telemetry after all; this script
-simply was not reading it. That omission is why it rated the Sessions resident
-`healthy` at 21 MB on the day that resident relayed a fabricated finding to
-Control after a compaction that carried 1.3% of context forward. Size is a
-capacity signal; carry ratio is a damage signal, and they are not the same.
-
-Verdicts (image-aware and compaction-aware, because a 40 MB thread that is half
-images is sicker than a 40 MB thread of pure text, and a 20 MB thread that has
-shed 96% of its context twice is sicker than either):
-  CRITICAL                  : bytes >= CRIT_BYTES or image_mb >= CRIT_IMG_MB
-  CRITICAL-compact-treadmill: compacts >= CRIT_COMPACTS, or any compaction
-                              carrying < CRIT_CARRY_PCT
-  compact-treadmill         : compacts >= WARN_COMPACTS, or any compaction
-                              carrying < WARN_CARRY_PCT
-  treat-images              : image_mb >= WARN_IMG_MB (elide; keep every turn)
-  rotate-soon               : bytes >= WARN_BYTES
-  healthy                   : otherwise
-
-Read-only. Never modifies session files.
-Lane: session hygiene monitoring (Claude side; mirror of
-check_codex_token_health.py).
+Capacity uses the gauge's reading and reviewed model window against closeout's
+rotation line. Byte size is a column, not a capacity signal. Media can give an
+advisory; repeated or lossy recent compactions are a separate damage signal.
+Missing or superseded capacity evidence is shown explicitly.
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import importlib.util
 import json
-import os
+import stat
+import sys
 from pathlib import Path
 
-PROJECTS_ROOT = Path.home() / ".claude" / "projects"
+sys.dont_write_bytecode = True  # Direct invocations must not cache the sibling readers.
 
-WARN_BYTES = 30_000_000
-CRIT_BYTES = 60_000_000
+
+def load_neighbor(name: str):
+    spec = importlib.util.spec_from_file_location(f"vitals_{name}", Path(__file__).with_name(name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+gauge = load_neighbor("gauge")
+closeout = load_neighbor("closeout")
+PROJECTS_ROOT = gauge.CLAUDE_ROOT
 WARN_IMG_MB = 10.0
-CRIT_IMG_MB = 25.0
 
 # Compaction telemetry. Claude Code writes a `compact_boundary` system row
 # carrying `compactMetadata` with preTokens, postTokens, and
@@ -83,19 +65,78 @@ RECENT_DAYS = 14
 # own nesting, not signal. Anything above this is discarded rather than trusted.
 MAX_PLAUSIBLE_CARRY_PCT = 100.0
 
-# Map encoded cwd store folder -> friendly resident name.
-ROOMS = {
-    "-media-nos4r2-user-vol-Sessions": "Sessions (me)",
-    "-media-nos4r2-user-vol-Projects-Addition": "Addition",
-    "-media-nos4r2-user-vol-Projects-DocumentStudio": "DocumentStudio",
-    "-media-nos4r2-user-vol-Projects-OSAI": "OSAI(claude)",
-    "-media-nos4r2-user-vol": "Control(claude)",
-    "-home-nos4r2": "home",
+VERDICT_ORDER = {
+    "healthy": 0,
+    "treat-images": 1,
+    "capacity-unknown": 2,
+    "compact-treadmill": 3,
+    "CRITICAL-compact-treadmill": 4,
+    "CRITICAL": 5,
 }
 
 
-def room_name(store: str) -> str:
-    return ROOMS.get(store, store)
+def claude_names(identities: list) -> dict[str, str]:
+    """Name only unique Claude registry bindings, without inferring from the cwd."""
+    names, seen, ambiguous = {}, set(), set()
+    for row in identities:
+        if not isinstance(row, dict) or row.get("provider") != "claude":
+            continue
+        native, role, person = (row.get(k) for k in ("session_id", "role", "person"))
+        if not isinstance(native, str) or not native:
+            continue
+        if native in seen:
+            ambiguous.add(native)
+        seen.add(native)
+        if all(isinstance(v, str) and v.strip() and len(v.splitlines()) == 1 and
+               not v.endswith(("\r", "\n")) for v in (role, person)):
+            names[native] = f"{role} ({person})"
+    return {key: name for key, name in names.items() if key not in ambiguous}
+
+
+def patient_label(path: Path, names: dict[str, str]) -> str:
+    return f"{names.get(path.stem, path.parent.name)} / {path.name[:20]}"
+
+
+class ClaudeStoreError(OSError):
+    """The complete Claude body list could not be established."""
+
+
+def claude_bodies(root: Path) -> list[Path]:
+    """List the whole two-level store or refuse, without a partial result."""
+    bodies = []
+    scope = "Claude projects root"
+    try:
+        stores = sorted(root.iterdir())
+        scope = "Claude store folder or body metadata"
+        for store in stores:
+            if not stat.S_ISDIR(store.stat().st_mode):
+                continue
+            for body in sorted(store.iterdir()):
+                if body.name.endswith(".jsonl") and stat.S_ISREG(body.lstat().st_mode):
+                    bodies.append(body)
+    except OSError as exc:
+        raise ClaudeStoreError(f"cannot scan {scope} ({type(exc).__name__})") from exc
+    return bodies
+
+
+def capacity(path: Path, windows: dict) -> tuple[float | None, str | None]:
+    try:
+        reading = gauge.read_claude(path)
+    except OSError:
+        return None, "usage-unreadable"
+    if reading.get("compaction_after"):
+        return None, "awaiting-post-compaction-usage"
+    if "tokens" not in reading:
+        return None, "usage-unavailable"
+    if not isinstance(reading.get("model"), str) or not reading["model"]:
+        return None, "model-unavailable"
+    # The status line does not name a body; do not borrow its unverified window.
+    gauge.resolve_window(reading, windows, None)
+    if not reading.get("window"):
+        return None, "window-unknown"
+    if reading["tokens"] > reading["window"]:
+        return None, "usage-exceeds-window"
+    return reading["tokens"] / reading["window"], None
 
 
 def parse_stamp(value) -> dt.datetime | None:
@@ -143,7 +184,7 @@ def scan_images(obj, acc):
             scan_images(v, acc)
 
 
-def measure(path: Path) -> dict:
+def measure(path: Path, windows: dict | None = None) -> dict:
     size = path.stat().st_size
     rows = users = assistants = bad = 0
     acc = [0, 0]  # image_count, image_bytes
@@ -159,6 +200,9 @@ def measure(path: Path) -> dict:
             try:
                 r = json.loads(line)
             except Exception:
+                bad += 1
+                continue
+            if not isinstance(r, dict):
                 bad += 1
                 continue
             rows += 1
@@ -203,64 +247,81 @@ def measure(path: Path) -> dict:
 
     starved = carry_pct is not None and carry_pct < WARN_CARRY_PCT
     gutted = carry_pct is not None and carry_pct < CRIT_CARRY_PCT
+    fullness, capacity_reason = capacity(path, gauge.window_table(gauge.SPEC) if windows is None else windows)
 
-    if size >= CRIT_BYTES or img_mb >= CRIT_IMG_MB:
+    if fullness is not None and fullness >= closeout.DUE:
         verdict = "CRITICAL"
     elif recent >= CRIT_COMPACTS or (recent >= 1 and gutted):
         verdict = "CRITICAL-compact-treadmill"
     elif recent >= WARN_COMPACTS or (recent >= 1 and starved):
         verdict = "compact-treadmill"
+    elif fullness is None:
+        verdict = "capacity-unknown"
     elif img_mb >= WARN_IMG_MB:
         verdict = "treat-images"
-    elif size >= WARN_BYTES:
-        verdict = "rotate-soon"
     else:
         verdict = "healthy"
     return dict(size=size, rows=rows, users=users, assistants=assistants,
                bad=bad, img_count=acc[0], img_mb=img_mb, verdict=verdict,
                compacts=compacts, recent=recent, carry_pct=carry_pct,
-               dropped=dropped)
+               dropped=dropped, fullness=fullness, capacity_reason=capacity_reason)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", type=Path, default=PROJECTS_ROOT)
+    ap.add_argument("--registry", type=Path, default=gauge.REGISTRY)
     ap.add_argument("--only-flagged", action="store_true",
-                    help="print only rotate-soon/treat-images/CRITICAL")
+                    help="omit healthy rows")
     args = ap.parse_args()
 
-    files = sorted(args.root.glob("*/*.jsonl"))
-    print(f"{'size':>7} {'rows':>6} {'imgMB':>6} {'imgs':>5} {'cmp':>7} {'carry':>6}  "
+    try:
+        files = claude_bodies(args.root)
+    except ClaudeStoreError as exc:
+        print(f"vitals: {exc}", file=sys.stderr)
+        return 1
+    try:
+        identities = json.loads(args.registry.read_text(encoding="utf-8"))["identities"]
+        if not isinstance(identities, list):
+            raise TypeError
+    except (OSError, ValueError, KeyError, TypeError):
+        identities = []
+        print("vitals: registry unavailable; using store folder names")
+    names = claude_names(identities)
+    windows = gauge.window_table(gauge.SPEC)
+    print(f"{'size':>7} {'rows':>6} {'imgMB':>6} {'imgs':>5} {'cmp':>7} {'carry':>6} {'fullness':>9}  "
           f"{'verdict':<26}  room / session")
     print(f"{'':>7} {'':>6} {'':>6} {'':>5} {'rec/tot':>7}")
     worst = "healthy"
-    order = {
-        "healthy": 0,
-        "rotate-soon": 1,
-        "treat-images": 2,
-        "compact-treadmill": 3,
-        "CRITICAL-compact-treadmill": 4,
-        "CRITICAL": 5,
-    }
     flagged = []
     for f in files:
-        m = measure(f)
-        if order[m["verdict"]] > order[worst]:
+        label = patient_label(f, names)
+        try:
+            m = measure(f, windows)
+        except OSError:
+            m = dict(verdict="capacity-unknown", capacity_reason="body-unreadable")
+        if VERDICT_ORDER[m["verdict"]] > VERDICT_ORDER[worst]:
             worst = m["verdict"]
         if m["verdict"] != "healthy":
-            flagged.append((room_name(f.parent.name), f.name, m))
+            flagged.append((label, m))
         if args.only_flagged and m["verdict"] == "healthy":
+            continue
+        if "size" not in m:
+            print(f"    ?MB      -      -     -       -      -  -({m['capacity_reason']})  "
+                  f"{m['verdict']:<26}  {label}")
             continue
         carry = "-" if m["carry_pct"] is None else f"{m['carry_pct']:.1f}%"
         cmp_col = f"{m['recent']}/{m['compacts']}"
+        fullness = (f"-({m['capacity_reason']})" if m["fullness"] is None else f"{m['fullness']:.1%}")
         print(f"{m['size']//1_000_000:>5}MB {m['rows']:>6} {m['img_mb']:>6.1f} "
-              f"{m['img_count']:>5} {cmp_col:>7} {carry:>6}  "
-              f"{m['verdict']:<26}  "
-              f"{room_name(f.parent.name)} / {f.name[:20]}")
+              f"{m['img_count']:>5} {cmp_col:>7} {carry:>6} {fullness:>9}  "
+              f"{m['verdict']:<26}  {label}")
     print(f"\nworst verdict: {worst}   flagged: {len(flagged)}")
-    for room, name, m in flagged:
+    for label, m in flagged:
         if m["verdict"] == "treat-images":
             action = "elide images (Tier-B, keep every turn)"
+        elif m["verdict"] == "capacity-unknown":
+            action = f"check context usage ({m['capacity_reason']})"
         elif m["verdict"].endswith("compact-treadmill"):
             carry = "unknown" if m["carry_pct"] is None else f"{m['carry_pct']:.1f}%"
             action = (f"rotate: {m['recent']} compaction(s) in the last "
@@ -268,8 +329,7 @@ def main() -> int:
                       f"carried {carry}, {m['dropped']:,} tokens dropped")
         else:
             action = "rotate / trim"
-        print(f"  [{m['verdict']}] {room}: {m['size']//1_000_000}MB, "
-              f"{m['img_mb']:.1f}MB images -> {action}")
+        print(f"  [{m['verdict']}] {label} -> {action}")
     return 2 if worst.startswith("CRITICAL") else 0
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Clinic rounds — one health pass over EVERY AI session, both wards:
 #   - Codex rollouts  (telemetry.py: real token telemetry)
-#   - Claude Code JSONLs (vitals.py: bytes + image bloat)
+#   - Claude Code JSONLs (vitals.py: fullness, compaction damage and media)
 # Writes a consolidated report every run (full history in the log). Desktop
 # notifications are EDGE-TRIGGERED via alerts.py: only a NEW flag
 # or a WORSENED verdict pops a notification. A chronic, unchanged condition
@@ -35,11 +35,28 @@ notify() {
 
 mkdir -p "$EVID"
 
-"$PY" "$SCRIPTS/telemetry.py" > "$CODEX_TXT" 2>&1
-"$PY" "$SCRIPTS/vitals.py" > "$CLAUDE_TXT" 2>&1
+CODEX_STATUS=0
+CLAUDE_STATUS=0
+"$PY" "$SCRIPTS/telemetry.py" > "$CODEX_TXT" 2>&1 || CODEX_STATUS=$?
+"$PY" -I -B "$SCRIPTS/vitals.py" > "$CLAUDE_TXT" 2>&1 || CLAUDE_STATUS=$?
+
+WARD_ERRORS=()
+if [ "$CODEX_STATUS" -ne 0 ]; then
+  WARD_ERRORS+=("Codex ward exited $CODEX_STATUS")
+elif ! head -n 1 "$CODEX_TXT" | grep -Eq '^[[:blank:]]*size[[:blank:]]+tokens[[:blank:]]+ctx%[[:blank:]]+resp_rows[[:blank:]]+compacts[[:blank:]]+carry[[:blank:]]+compactMB[[:blank:]]+session$'; then
+  WARD_ERRORS+=("Codex ward report has no table header")
+fi
+if [ "$CLAUDE_STATUS" -ne 0 ] && [ "$CLAUDE_STATUS" -ne 2 ]; then
+  WARD_ERRORS+=("Claude ward exited $CLAUDE_STATUS")
+elif ! grep -Eq '^worst verdict: [[:alnum:]-]+[[:blank:]]+flagged: [[:digit:]]+$' "$CLAUDE_TXT"; then
+  WARD_ERRORS+=("Claude ward report has no worst-verdict line")
+fi
 
 {
   echo "# Clinic Rounds — $STAMP"
+  for fault in "${WARD_ERRORS[@]}"; do
+    echo "Mechanism failure: $fault"
+  done
   echo
   echo "===== CODEX WARD ====="
   cat "$CODEX_TXT"
@@ -48,7 +65,17 @@ mkdir -p "$EVID"
   cat "$CLAUDE_TXT"
 } > "$REPORT" 2>&1
 
-DIFF_OUT="$("$PY" "$SCRIPTS/alerts.py" "$CODEX_TXT" "$CLAUDE_TXT")"
+if [ "${#WARD_ERRORS[@]}" -ne 0 ]; then
+  for fault in "${WARD_ERRORS[@]}"; do
+    echo "$STAMP | clinic rounds: $fault; alert update skipped" >> "$LOG"
+  done
+  exit 1
+fi
+
+if ! DIFF_OUT="$("$PY" -I -B "$SCRIPTS/alerts.py" "$CODEX_TXT" "$CLAUDE_TXT")"; then
+  echo "$STAMP | clinic rounds: alert report unavailable" >> "$LOG"
+  exit 1
+fi
 CHRONIC="$(echo "$DIFF_OUT" | head -1 | grep -oE 'chronic_flagged=[0-9]+' | cut -d= -f2)"
 SHOULD_ALERT="$(echo "$DIFF_OUT" | grep -oE 'SHOULD_ALERT=[01]' | cut -d= -f2)"
 ANY_CRITICAL="$(echo "$DIFF_OUT" | grep -oE 'ANY_CRITICAL=[01]' | cut -d= -f2)"
@@ -74,7 +101,7 @@ See Sessions/logs/clinic-rounds-latest.txt"
   fi
 fi
 
-# Patient health alone determines the result.
+# After report validation, the critical alert signal determines the result.
 if [ "${ANY_CRITICAL:-0}" = "1" ]; then
   exit 2
 fi
