@@ -1,6 +1,6 @@
 # Technical Specification: prepare
 
-Script: `ops/lib/scripts/prepare.py` (writer: Claudine Colbert, `claudine-colbert`). Tests: `tools/test/test_prepare.py`. Spec writer: Claudine Colbert, 2026-11-09. Status: built, W6 slice 7, disposable variant only. Design: `storage/active/continuity-loop-w5w6-20261105/w6-slice7-producer-design.md` revision 1 (d0fa31cf), passed by the Auditor in bernard.md section 253.
+Script: `ops/lib/scripts/prepare.py` (writer: Claudine Colbert, `claudine-colbert`). Tests: `tools/test/test_prepare.py`. Spec writer: Claudine Colbert, 2026-11-09. Status: built, W6 slice 7, disposable variant only. Design: `w6-slice7-producer-design.md` in case `continuity-loop-w5w6-20261105` (`SESSIONS.md` locates the case after packing), revision 1 (d0fa31cf), passed by the Auditor in bernard.md section 253.
 
 ## First Principles Rationale
 

@@ -1,0 +1,19 @@
+# Technical Specification: take tests
+
+Suite: `tools/test/test_take.py` (TEST-59). Tool: `ops/lib/scripts/take.py`. Original writer: `session-doctor`. Adopting writer: `joe-codex`. Status: built; 27 tests.
+
+## First Principles Rationale
+
+Taking a copy must leave its source intact, and private handling must not emit counts outside the set.
+
+## Mechanics and Sequencing
+
+Run `python3 -I -B tools/test/test_take.py`. The fixtures use invented sources, room, registry and process table. Checks cover copying and readback, metadata, shared exclusion, source links, reserve space, duplicates, chain ordering, binary routing and exit codes. Private cases cover the law-or-operator reason, loose-file count suppression, verification faults and redacted show views. The failed-record-rename probe asserts that the head and record stay unchanged and that the private conversion can be retried.
+
+## Anecdotal Anchor
+
+The failed-record-rename regression reproduced an inconsistent head on the old audited bytes and passes with the corrected one-line head.
+
+## Integrity Filter Warnings
+
+The suite does not read real backup media or a real set. A verified synthetic copy is not a custody proof.

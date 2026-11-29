@@ -485,7 +485,7 @@ Every donor is preserved whole. A rotation, a relabel or a removal never proceed
 
 [PLACEHOLDER: the current location of `PRESERVATION_MANIFEST.md` named in `DOCTRINE.md` section 8 (not found at the top two levels of `Backup/` on 2026-10-30). Owner: Claude Shannon.]
 
-The receipt for each operation names the exact custody paths and hashes. Permanent deletion is never the default.
+The receipt for each operation names the exact custody paths and hashes. Permanent deletion is never the default. Packing a finished case into `archives/sessions/` is filing, not verified custody.
 
 ---
 
@@ -553,6 +553,12 @@ source of law.
 3. Route incoming payloads to `storage/intake/` and working cases to `storage/active/` (PoT 1.1.4; CONSTRAINTS C01). Keep the storage root clear of new loose files. Operational source and documentation use `ops/`, `tools/` and `docs/` (PoT 1.1.1-1.1.3). Existing state consumers remain only under the bounded holds in the map; no permanent storage-state exception is implied. Clones, extraction trees and intermediates use owned `var/tmp/` scratch (PoT 1.1.13; CONSTRAINTS C01). Promote required results before scratch closeout (PoT 1.2.9); the retention pass classifies existing material separately.
 4. A root file is a pointer, not a document.
 5. Every new script, binary, test or runbook gets a row in its registry under `docs/ops/registry/`.
+
+For an authorized finished case, use `python3 -I -B ops/bin/pack pack` to
+file the whole case in private `archives/sessions/`. The one-line
+`SESSIONS.md` names the newest set's record; `ops/bin/pack show` locates
+older sets from their own records. See the [binary spec](ops/specs/binaries/pack.md)
+for the read-only commands, the external copy-in route and reversal.
 
 Also:
 - The legacy scripts moved from `Scripts/` to `ops/lib/scripts/` on 2026-11-01, one word each with a spec (`docs/ops/specs/runbook/port.md`); the two frozen remains are under `archives/legacy/Scripts/`.

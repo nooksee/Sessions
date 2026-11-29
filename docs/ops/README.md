@@ -19,7 +19,7 @@ from their own location; code defaults and tests keep their literal paths.
 RoR-18 adopts the reviewed policy at SHA-256
 `2dc41d8754189cbb52d65bca4bc387ba508eedf1cd2156f2e62f408b86eb21e7`
 with its CONSTRAINTS/CONTEXT read-in contracts and entry-point wiring.
-The private adoption receipt, `storage/active/pot-adoption-20261104/receipt.md` (not in this repository), records the actual source
+The private receipt of case `pot-adoption-20261104` (`SESSIONS.md` locates the case after packing) records the actual source
 head, application time, contract hashes, custody and checks. The preserved
 proposal and clause map remain historical preparation evidence, not another
 active policy. The gauge and mind-lock migration holds below ended with the state cutover
@@ -79,6 +79,9 @@ remains; the adoption itself moved no state.
 | packet leaves | `archives/packets/DP-SES-NNNN.md`, `archives/packets/README.md` | durable record; admitted; public | one per landed packet, written only by the tool and never edited after landing |
 | incoming payload | `storage/intake/` | working data; only `.gitkeep` admitted | payload ignored; awaiting classification, not executable installation or authority |
 | active case payload | `storage/active/` | working data; only `.gitkeep` admitted | payload ignored; owner, operation and closeout; no operational code trees |
+| session set head | `SESSIONS.md` | private, ignored pointer | one line giving the newest set's `SET.md`; `ops/bin/pack show` locates other sets from their records |
+| kept session sets | `archives/sessions/` | private, ignored records | one folder per set with `SET.md`, `MANIFEST` and `payload/` |
+| session set writer lock | `logs/pack.lock` | private local state | persistent inode; `pack.py` and `take.py` share owner-only writer exclusion |
 | mind project record | `archives/mind-manifest-20261101/` | durable, private and ignored | packed 2026-11-01; `MANIFEST.txt` holds every file's source and sha256; integrated by the port (`archives/receipts/mind-manifest-integration-20261101.md`, a private receipt); preservation does not imply Git admission |
 | receipts | `archives/receipts/<what>-<date>.md` | durable; selective Git admission | original/private sources remain kept; only explicitly admitted redacted records enter Git, as `.gitignore` names them |
 | board history | `archives/board-history-20261105.md` | durable record; admitted | the dated boards that stood on `NOW.md` from 2026-07-25 to 2026-11-03, moved on 2026-11-06 so the board stays orientation (PoT 1.3.3), as a public copy rendered by the redact tool from a private source under `archives/words/`; the board keeps one Updated line and this pointer |
@@ -87,6 +90,7 @@ remains; the adoption itself moved no state.
 | help | `ops/bin/help`, `docs/ops/specs/binaries/help.md` | binary | adapted from STELA 10-30; read-only wayfinding (`docs/ops/registry/binaries.md`) |
 | template | `ops/bin/template`, `docs/ops/specs/binaries/template.md` | binary | adapted from STELA 10-30; new tool skeleton (`docs/ops/registry/binaries.md`) |
 | open | `ops/bin/open`, `docs/ops/specs/binaries/open.md`, `tools/test/test_open.py` | binary | built 11-12 after STELA's `open`; the read-in: shows the law from `main` to the caller it finds, with the clauses of the functions the open packet gives that caller, and records that it did; no other tool requires it yet |
+| pack | `ops/bin/pack`, `docs/ops/specs/binaries/pack.md` | binary | lists and verifies kept sets, routes authorized packing and reversal to `pack.py`, and external copy-in to `take.py` |
 | read-in ledger | `logs/open/ledger.jsonl`, `logs/open/pending/<key>.json`, `logs/open/lock` | private telemetry and tool state | one line per complete OPEN: the key, a digest of the body, the three hashes of the law, the commit of `main`, the intent, the open packet with the caller's functions in it, and what was shown; 0600 in 0700 folders |
 | manual | `docs/MANUAL.md` | document | written 10-30; operator console for the loop |
 | index | `docs/INDEX.md` | document | updated 11-03; maintained pointers to current docs and forms |
@@ -143,6 +147,8 @@ Operational state consumers remain only under the bounded migration holds
 above and CONSTRAINTS C01; the current location is recorded here, not in law.
 Operational code belongs in `ops/bin/`, `ops/lib/scripts/`, `ops/src/` or
 `tools/test/`, with its specifications and operator guidance in `docs/`.
+Use the pack binary for authorized moves of finished cases into kept sets. The
+head in `SESSIONS.md` is a pointer, not a second list or evidence of custody.
 Independent product code stays in its project repository. STELA's map makes
 the same distinction between operational assets, project code and payload.
 The generator refuses root-level storage report output and tool generation
