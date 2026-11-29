@@ -42,6 +42,8 @@ from pathlib import Path
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 SET_FOLDER = re.compile(r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]{0,99})-(?P<id>[0-9a-f]{8})$")
+MANIFEST_CONTROL = re.compile(rb"[\x00-\x1f\x7f]")
+LINK_SEPARATOR = b" -> "
 HEAD = "SESSIONS.md"
 PROC = Path("/proc")
 
@@ -244,6 +246,22 @@ def refuse_scan(error: OSError) -> None:
     raise Refused(f"cannot scan a directory ({type(error).__name__})") from error
 
 
+def manifest_bytes(text: str, field: str = "path") -> bytes:
+    value = os.fsencode(text)
+    if MANIFEST_CONTROL.search(value):
+        raise Refused(f"a manifest {field} contains a control byte")
+    return value
+
+
+def manifest_link(relative: bytes, target: str) -> bytes:
+    value = relative + LINK_SEPARATOR + manifest_bytes(target, "link target")
+    boundary = len(relative)
+    # The separator must occur exactly at the boundary, even counting overlaps.
+    if value.find(LINK_SEPARATOR) != boundary or value.rfind(LINK_SEPARATOR) != boundary:
+        raise Refused("a manifest link path or target has an ambiguous separator")
+    return b"link  0  " + value
+
+
 def manifest_of(root: Path) -> tuple[bytes, int, int]:
     """The manifest of everything under root: bytes, the count of files, the sum of their sizes.
 
@@ -257,20 +275,19 @@ def manifest_of(root: Path) -> tuple[bytes, int, int]:
         base = Path(folder)
         no_link_path(base)
         for sub in list(subfolders):
+            manifest_bytes(sub)
             if (base / sub).is_symlink():            # a link to a folder is an entry, not a folder to enter
                 subfolders.remove(sub)
                 names.append(sub)
         if not subfolders and not names and base != root:
-            rel = os.fsencode(base.relative_to(root).as_posix())
+            rel = manifest_bytes(base.relative_to(root).as_posix())
             lines.append((rel, b"dir  0  " + rel + b"/"))
         for name in names:
             path = base / name
-            rel = os.fsencode(path.relative_to(root).as_posix())
-            if b"\n" in rel:
-                raise Refused(f"a path holds a line break: {path!r}")
+            rel = manifest_bytes(path.relative_to(root).as_posix())
             mode = os.lstat(path).st_mode
             if stat.S_ISLNK(mode):
-                lines.append((rel, b"link  0  " + rel + b" -> " + os.fsencode(os.readlink(path))))
+                lines.append((rel, manifest_link(rel, os.readlink(path))))
             elif stat.S_ISREG(mode):
                 size = os.lstat(path).st_size
                 lines.append((rel, f"{sha256_file(path)}  {size}  ".encode("ascii") + rel))
@@ -466,7 +483,8 @@ def pack(room: Path, sources: list[str], owner: str, operation: str, title: str 
         raise Refused("nothing named to pack")
     paths: list[Path] = []
     for source in sources:
-        if "/" in source or source in (".", "..", ".gitkeep") or not NAME.match(source):
+        manifest_bytes(source)
+        if "/" in source or source in (".", "..", ".gitkeep") or not NAME.fullmatch(source):
             raise Refused(f"{source!r}: give the bare name of one entry of storage/active")
         path = active / source
         if path.is_symlink() or not path.exists():
@@ -480,7 +498,7 @@ def pack(room: Path, sources: list[str], owner: str, operation: str, title: str 
     name = set_name or (paths[0].name if one_folder else None)
     if not name:
         raise Refused("loose files need --set-name")
-    if not NAME.match(name):
+    if not NAME.fullmatch(name):
         raise Refused(f"--set-name {name!r}: letters, digits, dot, dash and underscore only")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,39}", owner):
         raise Refused(f"--owner {owner!r}: a registry key")
