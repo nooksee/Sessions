@@ -117,7 +117,10 @@ def parse_claude(text: str, *, strict: bool = False) -> dict[str, str]:
         m = CLAUDE_ROW.match(line)
         if m:
             verdict, label = m.group(1), m.group(2).strip()
-            out[f"claude:{label}"] = verdict
+            key = f"claude:{label}"
+            if strict and key in out:
+                raise ValueError(f"duplicate Claude patient key on ward row {number}")
+            out[key] = verdict
         elif strict and CLAUDE_DATA.match(line):
             raise ValueError(f"malformed Claude ward row {number}")
     return out
@@ -306,7 +309,7 @@ def _age(path: Path, now: datetime.datetime) -> int | None:
 
 def body_index(codex_home: Path, extra: list, claude_projects: Path, patient_label, claude_bodies) -> tuple[dict, dict]:
     """Physical bodies by the label a ward report gives them: file names only, never content.
-    Returns (codex: file name -> [(location, ward)], claude: "name / prefix" -> [(file name, ward)])."""
+    Returns (codex: file name -> [(location, ward)], claude: patient key -> [(file name, ward)])."""
     codex = {}
     roots = [(codex_home / "sessions", "live", "codex-host-live")]
     roots += [(root, "live", "codex-vm-live") for root in extra]
@@ -416,7 +419,10 @@ def build_panel(current: dict, reports: dict, registry_path: Path, now: datetime
             live = [h for h in hits if h[1] == "live"]
             unresolved = [h for h in hits if h[1] in ("missing", "ambiguous")]
             disk = on_disk.get((provider, native), [])
-            if len(live) == 1 and not unresolved:
+            # Distinct Claude keys can resolve one row even when a second
+            # copy of the session exists on disk but has no ward row.
+            claude_copies = provider == "claude" and len(disk) > 1
+            if len(live) == 1 and not unresolved and not claude_copies:
                 pid, _, ward = live[0]
                 row.update(binding="one-live-body", verdict=current[pid], ward=ward)
                 row["signals"]["clinic_verdict"] = {"value": current[pid], "domain": CLINIC_DOMAIN,

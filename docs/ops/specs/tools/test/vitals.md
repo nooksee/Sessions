@@ -1,6 +1,6 @@
 # Technical Specification: vitals tests
 
-Suite: `tools/test/test_vitals.py` (TEST-17). Tool: `ops/lib/scripts/vitals.py` (SCRIPT-19). Status: 13 synthetic tests.
+Suite: `tools/test/test_vitals.py` (TEST-17). Tool: `ops/lib/scripts/vitals.py` (SCRIPT-19). Status: 14 synthetic tests.
 
 ## Mechanics and Sequencing
 
@@ -8,4 +8,4 @@ Run `python3 -I -B tools/test/test_vitals.py`. Owned fixtures under `var/tmp/` c
 
 ## Integrity Filter Warnings
 
-No live body or registry is read. A direct run of copied source proves it leaves no bytecode or body changes. A denied store holding the only critical body refuses without printing a healthy verdict or any partial rows. The test proves the verdict contract, not the state of a resident or scheduled clinic run.
+No live body or registry is read. A direct run of copied source proves it leaves no bytecode or body changes. A denied store holding the only critical body refuses without printing a healthy verdict or any partial rows. Bodies with the same display name and short prefix keep distinct keys across folders and within a single folder. The tests prove the verdict contract, not the state of a resident or scheduled clinic run.

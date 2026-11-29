@@ -31,6 +31,7 @@ class SmokeTest(unittest.TestCase):
         service = configparser.ConfigParser(interpolation=None)
         service.read_string((UNITS / "session-health-rounds.service").read_text())
         self.assertEqual(service["Service"]["Type"], "oneshot")
+        self.assertEqual(service["Service"].get("SuccessExitStatus"), "2")
         self.assertEqual(service["Service"]["ExecStart"], '/bin/bash "@SESSIONS_ROOT@/ops/lib/scripts/rounds.sh"')
         self.assertNotIn("User", service["Service"])
 

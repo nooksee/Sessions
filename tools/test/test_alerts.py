@@ -363,6 +363,7 @@ class PanelTests(unittest.TestCase):
         self.registry = [{"key": k, "provider": p, "session_id": s, "role": "Role", "person": f"Person {k}",
                           "room": str(self.root)} for k, p, s in rows]
         diff.REGISTRY.write_text(json.dumps({"identities": self.registry}))
+        self.vitals = diff._vitals()
         self.codex_rows, self.claude_rows = [], []
         self.body("host", i["alpha"], "compact-treadmill")
         self.body("vm", i["gamma"], "healthy")
@@ -397,9 +398,25 @@ class PanelTests(unittest.TestCase):
         path = folder / (name or f"{sid}.jsonl")
         path.write_text("{}\n")
         if verdict:
-            row = next((r for r in self.registry if r["provider"] == "claude" and r["session_id"] == path.stem), None)
-            label = f"{row['role']} ({row['person']})" if row else project
-            self.claude_rows.append(f"   10MB    100    0.0     0     1/2  50.0%  {verdict:<26}  {label} / {sid[:20]}\n")
+            label = self.vitals.patient_label(path, self.vitals.claude_names(self.registry))
+            self.claude_rows.append(f"   10MB    100    0.0     0     1/2  50.0%  {verdict:<26}  {label}\n")
+        return path
+
+    def measure_claude(self, bodies):
+        import contextlib
+        import io
+        import sys
+
+        for body, tokens in bodies:
+            body.write_text(json.dumps({"type": "assistant", "message": {"model": "claude-fable-5-2",
+                                         "usage": {"input_tokens": tokens, "cache_read_input_tokens": 0,
+                                                   "cache_creation_input_tokens": 0}}}) + "\n")
+        out = io.StringIO()
+        argv = ["vitals.py", "--root", str(diff.CLAUDE_PROJECTS), "--registry", str(diff.REGISTRY)]
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+            code = self.vitals.main()
+        self.claude.write_text(out.getvalue())
+        return code, out.getvalue()
 
     def write_reports(self):
         self.codex.write_text("".join(self.codex_rows))
@@ -458,7 +475,7 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(inv["unresolved"], {"missing": {}, "ambiguous": {"CRITICAL": 1}})
         self.assertEqual(set(self.panel()["residents"]), {row["key"] for row in self.registry})
 
-    def test_a_claude_label_shared_by_two_bodies_is_ambiguous(self):
+    def test_two_claude_bodies_are_ambiguous_even_when_only_one_is_measured(self):
         sid = self.IDS["twin1"]
         self.registry.append({"key": "twin-claude", "provider": "claude", "session_id": sid, "role": "R", "person": "P"})
         diff.REGISTRY.write_text(json.dumps({"identities": self.registry}))
@@ -469,6 +486,41 @@ class PanelTests(unittest.TestCase):
         row = self.panel()["residents"]["twin-claude"]
         self.assertEqual(row["binding"], "ambiguous")
         self.assertEqual(self.panel()["residents"]["sigma-claude"]["binding"], "one-live-body")
+
+    def test_copied_claude_bodies_keep_both_verdicts_in_either_order(self):
+        sid = self.IDS["sigma"]
+        first = self.claude_body("-synthetic-room", sid, None)
+        second = self.claude_body("-other-store", sid, None)
+        self.codex.write_text("")
+        for tokens in ((100_000, 800_000), (800_000, 100_000)):
+            with self.subTest(tokens=tokens):
+                code, report = self.measure_claude(zip((first, second), tokens))
+                self.assertEqual(code, 2)
+                expected = ["CRITICAL" if n == 800_000 else "healthy" for n in reversed(tokens)]
+                self.assertEqual(list(diff.parse_claude(report, strict=True).values()), expected)
+                code, out = self.run_main()
+                self.assertEqual(code, 0)
+                self.assertIn("ANY_CRITICAL=1", out)
+                aggregate = json.loads(diff.AGGREGATE_FILE.read_text())
+                self.assertEqual(aggregate["worst_verdict"], "CRITICAL")
+                self.assertEqual({v: aggregate["counts"][v] for v in expected}, {"CRITICAL": 1, "healthy": 1})
+                resident = self.panel()["residents"]["sigma-claude"]
+                self.assertEqual((resident["binding"], resident["verdict"]), ("ambiguous", None))
+
+    def test_claude_registry_name_is_normalized_before_report_and_panel(self):
+        sid = self.IDS["sigma"]
+        row = next(row for row in self.registry if row["session_id"] == sid)
+        row.update(role="  Reviewer \t", person="  Zebra  ")
+        diff.REGISTRY.write_text(json.dumps({"identities": self.registry}))
+        body = self.claude_body("-synthetic-room", sid, None)
+        code, report = self.measure_claude([(body, 100_000)])
+        self.assertEqual(code, 0)
+        self.assertIn("Reviewer (Zebra) ", report)
+        key = self.vitals.patient_label(body, self.vitals.claude_names(self.registry))
+        self.assertEqual(diff.parse_claude(report, strict=True), {f"claude:{key}": "healthy"})
+        self.assertEqual(self.run_main()[0], 0)
+        resident = self.panel()["residents"]["sigma-claude"]
+        self.assertEqual((resident["binding"], resident["verdict"]), ("one-live-body", "healthy"))
 
     def test_capacity_unknown_is_reported_and_ranked_without_calling_it_critical(self):
         self.codex_rows.clear()
@@ -502,6 +554,26 @@ class PanelTests(unittest.TestCase):
         self.assertFalse(diff.STATE_FILE.exists())
         self.assertFalse(diff.AGGREGATE_FILE.exists())
         self.assertFalse(self.panel_file.exists())
+
+    def test_duplicate_ward_key_refuses_before_overwriting_any_projection(self):
+        import contextlib
+        import io
+
+        files = (diff.STATE_FILE, diff.AGGREGATE_FILE, self.panel_file)
+        for path in files:
+            path.write_text('{"prior": true}\n')
+        before = [path.read_bytes() for path in files]
+        critical = self.claude_rows[0]
+        healthy = critical.replace("CRITICAL", "healthy ", 1)
+        for rows in ((critical, healthy), (healthy, critical)):
+            with self.subTest(critical_first=rows[0] == critical):
+                self.claude.write_text("".join(rows))
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    code, out = self.run_main()
+                self.assertEqual((code, out), (2, ""))
+                self.assertEqual(err.getvalue().splitlines(), ["alerts: duplicate Claude patient key on ward row 2"])
+                self.assertEqual([path.read_bytes() for path in files], before)
 
     def test_a_ward_report_found_in_the_store_but_gone_is_missing(self):
         gone = self.root / "codex/sessions/2026/11/05" / f"rollout-2026-11-05T10-00-00-{self.IDS['alpha']}.jsonl"
