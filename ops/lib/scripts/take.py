@@ -73,7 +73,7 @@ def copy_tree(source: Path, dest: Path) -> tuple[bytes, int, int]:
     files = total = 0
     folders: list[tuple[Path, Path]] = []
     dest.mkdir(mode=0o700)
-    for folder, subfolders, names in os.walk(source, followlinks=False):
+    for folder, subfolders, names in os.walk(source, onerror=pack.refuse_scan, followlinks=False):
         base = Path(folder)
         pack.no_link_path(base)
         target = dest / base.relative_to(source)
@@ -115,7 +115,7 @@ def size_of(paths: list[Path]) -> int:
     for path in paths:
         pack.no_link_path(path)
         if path.is_dir():
-            for folder, _, names in os.walk(path, followlinks=False):
+            for folder, _, names in os.walk(path, onerror=pack.refuse_scan, followlinks=False):
                 pack.no_link_path(Path(folder))
                 total += sum(os.lstat(Path(folder) / name).st_size for name in names)
         else:
@@ -125,15 +125,25 @@ def size_of(paths: list[Path]) -> int:
 
 def drop_own_copy(path: Path) -> None:
     """Remove a copy this run made and did not finish. The source is elsewhere and is never touched."""
-    pack.no_link_path(path)
-    if not path.exists():
-        return
-    for folder, subfolders, _ in os.walk(path):
-        for sub in subfolders:
-            if not (Path(folder) / sub).is_symlink():
-                os.chmod(Path(folder) / sub, 0o700)   # a folder copied with a closed mode must open to be emptied
-    os.chmod(path, 0o700)
-    shutil.rmtree(path)
+    try:
+        pack.no_link_path(path)
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            return
+        if not stat.S_ISDIR(mode):
+            raise Refused("the copy root is not a directory")
+        os.chmod(path, 0o700, follow_symlinks=False)
+        for folder, subfolders, _ in os.walk(path, onerror=pack.refuse_scan, followlinks=False):
+            for sub in subfolders:
+                child = Path(folder) / sub
+                if not child.is_symlink():
+                    # A copied mode can be closed; open each owned directory before descent.
+                    os.chmod(child, 0o700, follow_symlinks=False)
+        shutil.rmtree(path)
+    except (OSError, Refused) as error:
+        detail = str(error) if isinstance(error, Refused) else type(error).__name__
+        raise Refused(f"cannot remove the unfinished copy {path.name!r} ({detail}); reconcile it before retrying") from error
 
 
 PRIVATE_MARK = "- Private: "
@@ -175,6 +185,7 @@ def take(room: Path, sources: list[str], owner: str, operation: str, title: str 
          set_name: str | None, expect_id: str | None, now: datetime.datetime, private: bool = False) -> Path:
     lane = room / "archives/sessions"
     pack.no_link_path(lane)
+    room_path = room.resolve()
     if not sources:
         raise Refused("nothing named to take")
     paths: list[Path] = []
@@ -186,8 +197,10 @@ def take(room: Path, sources: list[str], owner: str, operation: str, title: str 
         if not path.exists():
             raise Refused(f"{source}: absent, or a link")
         real = path.resolve()
-        if real == room or room in real.parents:
+        if real == room_path or room_path in real.parents:
             raise Refused(f"{source}: inside the room; a case in storage/active goes through pack")
+        if real in room_path.parents:
+            raise Refused(f"{source}: contains the room; a take source must not overlap it")
         paths.append(real)
     if len(set(paths)) != len(paths):
         raise Refused("a source is named twice")
@@ -276,8 +289,10 @@ def take(room: Path, sources: list[str], owner: str, operation: str, title: str 
         home = final
         pack.write_head(room)                       # the head is part of the take: if it fails, the copy is dropped
     except BaseException:
-        drop_own_copy(home)
-        pack.restore_head(room, head_before)
+        try:
+            drop_own_copy(home)
+        finally:
+            pack.restore_head(room, head_before)
         raise
     return final
 
@@ -299,6 +314,9 @@ def main(argv: list[str]) -> int:
         print(f"taken: archives/sessions/{final.name}")
     except Refused as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
+        return 2
+    except PermissionError:
+        print("refused: permission denied", file=sys.stderr)
         return 2
     return 0
 

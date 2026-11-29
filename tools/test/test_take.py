@@ -14,10 +14,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
+SCRATCH = HERE.parents[1] / "var/tmp"
 spec = importlib.util.spec_from_file_location("take", HERE.parents[1] / "ops/lib/scripts/take.py")
 take = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(take)
@@ -45,7 +46,8 @@ def tree(root: Path) -> dict[str, tuple]:
 
 class TakeTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory(dir=HERE)
+        SCRATCH.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.tmp = tempfile.TemporaryDirectory(prefix="take-test-", dir=SCRATCH)
         base = Path(self.tmp.name)
         proc = base / "proc"
         proc.mkdir()
@@ -209,6 +211,120 @@ class TakeTest(unittest.TestCase):
         self.assertEqual(list((self.room / "archives/sessions").iterdir()), [])
         self.assertFalse((self.room / "SESSIONS.md").exists())
         self.assertEqual(tree(self.set)["a.txt"][1], b"alpha\n")
+
+    def test_take_refuses_ancestors_before_scanning_or_creating_a_set(self) -> None:
+        with pack.writer_lock(self.room):
+            pass
+        before = tree(self.room)
+        with patch.object(take, "size_of", side_effect=AssertionError("overlap reached the source scan")):
+            with self.assertRaisesRegex(pack.Refused, "contains the room"):
+                self.do_take(self.room.parent)
+        self.assertEqual(tree(self.room), before)
+        self.assertFalse((self.room / "archives/sessions").exists())
+
+    def test_denied_scan_refuses_in_size_preflight_and_discards_an_incomplete_copy(self) -> None:
+        before = tree(self.set)
+        lane = self.room / "archives/sessions"
+        staging = lane / f".staging-{os.getpid()}"
+        scandir = os.scandir
+        denied = self.set / "deep"
+
+        def deny_preflight(path):
+            if isinstance(path, (str, Path)) and Path(path) == denied:
+                raise PermissionError("invented size scan denial")
+            return scandir(path)
+
+        with self.subTest(phase="preflight"):
+            with patch.object(os, "scandir", side_effect=deny_preflight):
+                with self.assertRaisesRegex(pack.Refused, "cannot scan a directory"):
+                    take.size_of([self.set])
+
+        def deny_during_copy(path):
+            if isinstance(path, (str, Path)) and Path(path) == self.set and staging.is_dir():
+                raise PermissionError("invented copy scan denial")
+            return scandir(path)
+
+        with patch.object(os, "scandir", side_effect=deny_during_copy):
+            with self.assertRaisesRegex(pack.Refused, "cannot scan a directory"):
+                self.do_take(self.set)
+        self.assertEqual(tree(self.set), before)
+        self.assertEqual(list(lane.iterdir()), [])
+        self.assertFalse((self.room / "SESSIONS.md").exists())
+
+    def test_drop_opens_the_owned_root_before_walking_closed_folders(self) -> None:
+        staging = self.room / "archives/sessions/.staging-invented"
+        child = staging / "closed"
+        child.mkdir(parents=True)
+        (child / "only-a-copy").write_bytes(b"invented")
+        child.chmod(0)
+        staging.chmod(0)
+        scandir = os.scandir
+        root_modes = []
+
+        def scan(path):
+            if isinstance(path, (str, Path)) and Path(path) == staging:
+                root_modes.append(staging.stat().st_mode & 0o777)
+            return scandir(path)
+
+        try:
+            with patch.object(os, "scandir", side_effect=scan):
+                take.drop_own_copy(staging)
+            self.assertEqual(root_modes, [0o700])
+            self.assertFalse(staging.exists())
+        finally:
+            if staging.exists():
+                staging.chmod(0o700)
+            if child.exists():
+                child.chmod(0o700)
+
+    def test_denied_cleanup_names_the_copy_and_restores_the_prior_head(self) -> None:
+        self.do_take(self.out / "one.md", set_name="earlier")
+        head = self.room / "SESSIONS.md"
+        head_before = head.read_bytes()
+        before = tree(self.set)
+        write_head, scandir = pack.write_head, os.scandir
+        copied = []
+
+        def fail_after_head(room):
+            write_head(room)
+            copied.append((room / head.read_text().strip()).parent)
+            raise OSError("invented failure after the head was written")
+
+        def deny_cleanup(path):
+            if copied and isinstance(path, (str, Path)) and Path(path) == copied[0] / "payload":
+                raise PermissionError("invented cleanup scan denial")
+            return scandir(path)
+
+        args = ["--room", str(self.room), str(self.set), "--owner", "zebra-keeper", "--operation", "invented"]
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(pack, "write_head", side_effect=fail_after_head), patch.object(os, "scandir", side_effect=deny_cleanup), \
+                redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(take.main(args), 2)
+        self.assertTrue(copied[0].is_dir())
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(len(err.getvalue().splitlines()), 1)
+        self.assertIn(f"refused: cannot remove the unfinished copy {copied[0].name!r}", err.getvalue())
+        self.assertEqual(head.read_bytes(), head_before)
+        self.assertEqual(tree(self.set), before)
+
+    def test_take_refuses_an_unreadable_file_on_one_line_and_drops_its_copy(self) -> None:
+        before = tree(self.set)
+        open_file = os.open
+
+        def deny(path, *args, **kwargs):
+            if isinstance(path, (str, Path)) and Path(path) == self.set / "a.txt":
+                raise PermissionError("invented file read denial")
+            return open_file(path, *args, **kwargs)
+
+        args = ["--room", str(self.room), str(self.set), "--owner", "zebra-keeper", "--operation", "invented"]
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(os, "open", side_effect=deny), redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(take.main(args), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(err.getvalue().splitlines(), ["refused: permission denied"])
+        self.assertEqual(list((self.room / "archives/sessions").iterdir()), [])
+        self.assertFalse((self.room / "SESSIONS.md").exists())
+        self.assertEqual(tree(self.set), before)
 
     def test_a_failure_at_any_late_step_drops_the_copy_and_keeps_the_source(self) -> None:
         before = tree(self.set)
