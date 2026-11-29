@@ -1,0 +1,9 @@
+[Unit]
+Description=Sessions clinic rounds every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Unit=session-health-rounds.service
+
+[Install]
+WantedBy=timers.target

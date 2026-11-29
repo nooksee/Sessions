@@ -23,9 +23,15 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2] / "ops" / "lib" / "scripts"
+SCRATCH = ROOT.parents[2] / "var/tmp"
 ALAN = "0000a1a0-0000-4000-8000-00000000a1a0"
 GEORGE = "0000e0e0-0000-4000-8000-00000000e0e0"
 HELPER = "0000c1c1-0000-4000-8000-00000000c1c1"
+
+
+def scratch_room():
+    SCRATCH.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return tempfile.TemporaryDirectory(prefix="alerts-test-", dir=SCRATCH)
 GRANDCHILD = "0000b4b4-0000-4000-8000-00000000b4b4"
 CHILD = "0000b5b5-0000-4000-8000-00000000b5b5"
 SHANNON = "0000e1e1-0000-4000-8000-00000000e1e1"
@@ -56,7 +62,7 @@ def rollout(home: Path, tid: str, parent: str | None, nickname: str | None) -> s
 
 class NamingTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = scratch_room()
         self.root = Path(self._tmp.name)
         self.home = self.root / "codex"
         registry = self.root / "identities.json"
@@ -171,7 +177,7 @@ class WorseningTests(unittest.TestCase):
     """A thread that becomes healthy has not worsened (2026-10-19, 13:15)."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = scratch_room()
         root = Path(self._tmp.name)
         self.saved = (diff.STATE_FILE, diff.AGGREGATE_FILE, diff.REGISTRY, diff.CODEX_HOME)
         diff.STATE_FILE = root / "state.json"
@@ -217,15 +223,17 @@ class WrapperPopupTests(unittest.TestCase):
     """The rounds wrapper puts the headline in the title and the names in the body."""
 
     ROUNDS = ROOT / "rounds.sh"
+    CODEX_OK = "print('size  tokens  ctx%  resp_rows  compacts  carry  compactMB  session')\n"
+    CLAUDE_OK = "print('worst verdict: healthy   flagged: 0')\n"
 
     def test_named_popup(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with scratch_room() as tmp:
             root = Path(tmp)
             evid, scripts, rec = root / "logs", root / "ops" / "lib" / "scripts", root / "bin"
             for d in (evid, scripts, rec):                # the room's own layout: rounds.sh finds logs/ from its place
                 d.mkdir(parents=True)
-            for stub in ("telemetry.py", "vitals.py"):
-                (scripts / stub).write_text("print('')\n")
+            (scripts / "telemetry.py").write_text(self.CODEX_OK)
+            (scripts / "vitals.py").write_text(self.CLAUDE_OK)
             (scripts / "alerts.py").write_text(
                 "print('chronic_flagged=1 new=1 worsened=0 resolved=0')\n"
                 "print('  NEW: codex:rollout-x.jsonl -> CRITICAL')\n"
@@ -259,6 +267,72 @@ class WrapperPopupTests(unittest.TestCase):
         self.assertIn("ARG:Control (George Friend): critical", calls)
         self.assertNotIn("rollout-x", calls)
 
+    def test_bad_alert_report_is_a_rounds_failure_not_a_healthy_result(self):
+        with scratch_room() as tmp:
+            root = Path(tmp)
+            scripts = root / "ops/lib/scripts"
+            scripts.mkdir(parents=True)
+            (scripts / "telemetry.py").write_text(self.CODEX_OK)
+            (scripts / "vitals.py").write_text(self.CLAUDE_OK)
+            (scripts / "alerts.py").write_text("raise SystemExit(2)\n")
+            rounds = scripts / "rounds.sh"
+            rounds.write_bytes(self.ROUNDS.read_bytes())
+            result = subprocess.run(["bash", str(rounds)], capture_output=True, text=True,
+                                    env={**os.environ, "SESSION_ROUNDS_NOTIFY": "0"})
+            self.assertEqual(result.returncode, 1)
+            log = (root / "logs/clinic-rounds.log").read_text()
+            self.assertIn("alert report unavailable", log)
+            self.assertNotIn("0 flagged", log)
+
+    def test_ward_crash_or_incomplete_report_never_runs_alerts(self):
+        crash = "print('invented ward traceback')\nraise SystemExit(1)\n"
+        short = "print('invented partial output')\n"
+        cases = (
+            (crash, self.CLAUDE_OK, "Codex ward exited 1"),
+            (self.CODEX_OK, crash, "Claude ward exited 1"),
+            (short, self.CLAUDE_OK, "Codex ward report has no table header"),
+            (self.CODEX_OK, short, "Claude ward report has no worst-verdict line"),
+            (self.CODEX_OK + "raise SystemExit(2)\n", self.CLAUDE_OK, "Codex ward exited 2"),
+            (self.CODEX_OK, short + "raise SystemExit(2)\n", "Claude ward report has no worst-verdict line"),
+        )
+        for codex, claude, reason in cases:
+            with self.subTest(reason=reason), scratch_room() as tmp:
+                root = Path(tmp)
+                scripts = root / "ops/lib/scripts"
+                scripts.mkdir(parents=True)
+                (scripts / "telemetry.py").write_text(codex)
+                (scripts / "vitals.py").write_text(claude)
+                logs = root / "logs"
+                logs.mkdir()
+                aggregate = logs / "clinic-aggregate.json"
+                aggregate.write_bytes(b"prior verified aggregate\n")
+                (scripts / "alerts.py").write_text(f"open({str(aggregate)!r}, 'w').close()\n")
+                rounds = scripts / "rounds.sh"
+                rounds.write_bytes(self.ROUNDS.read_bytes())
+                result = subprocess.run(["bash", str(rounds)], capture_output=True, text=True,
+                                        env={**os.environ, "SESSION_ROUNDS_NOTIFY": "0"})
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(aggregate.read_bytes(), b"prior verified aggregate\n")
+                self.assertIn(f"Mechanism failure: {reason}", (logs / "clinic-rounds-latest.txt").read_text())
+                log = (logs / "clinic-rounds.log").read_text()
+                self.assertIn(f"{reason}; alert update skipped", log)
+                self.assertNotIn("0 flagged", log)
+
+    def test_valid_critical_claude_exit_runs_alerts_with_an_empty_codex_ward(self):
+        with scratch_room() as tmp:
+            root = Path(tmp)
+            scripts = root / "ops/lib/scripts"
+            scripts.mkdir(parents=True)
+            (scripts / "telemetry.py").write_text(self.CODEX_OK)
+            (scripts / "vitals.py").write_text("print('worst verdict: CRITICAL   flagged: 1')\nraise SystemExit(2)\n")
+            (scripts / "alerts.py").write_text("print('chronic_flagged=1 new=1')\nprint('SHOULD_ALERT=0 ANY_CRITICAL=1')\n")
+            rounds = scripts / "rounds.sh"
+            rounds.write_bytes(self.ROUNDS.read_bytes())
+            result = subprocess.run(["bash", str(rounds)], capture_output=True, text=True,
+                                    env={**os.environ, "SESSION_ROUNDS_NOTIFY": "0"})
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("1 flagged", (root / "logs/clinic-rounds.log").read_text())
+
 
 class PanelTests(unittest.TestCase):
     """W3: the private active panel beside the alert state (2026-11-05). Synthetic room, registry and bodies;
@@ -268,7 +342,7 @@ class PanelTests(unittest.TestCase):
         ("alpha", "gamma", "sigma", "rho", "mu", "tau", "unreg", "helper", "pi", "nu", "dup", "twin1", "twin2"), 1)}
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = scratch_room()
         self.root = Path(self._tmp.name)
         self.saved = (diff.STATE_FILE, diff.AGGREGATE_FILE, diff.REGISTRY, diff.CODEX_HOME,
                       diff.EXTRA_CODEX_ROOTS, diff.CLAUDE_PROJECTS)
@@ -320,9 +394,12 @@ class PanelTests(unittest.TestCase):
     def claude_body(self, project, sid, verdict, name=None):
         folder = self.root / "claude" / project
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / (name or f"{sid}.jsonl")).write_text("{}\n")
+        path = folder / (name or f"{sid}.jsonl")
+        path.write_text("{}\n")
         if verdict:
-            self.claude_rows.append(f"   10MB    100    0.0     0     1/2  50.0%  {verdict:<26}  {project} / {sid[:20]}\n")
+            row = next((r for r in self.registry if r["provider"] == "claude" and r["session_id"] == path.stem), None)
+            label = f"{row['role']} ({row['person']})" if row else project
+            self.claude_rows.append(f"   10MB    100    0.0     0     1/2  50.0%  {verdict:<26}  {label} / {sid[:20]}\n")
 
     def write_reports(self):
         self.codex.write_text("".join(self.codex_rows))
@@ -386,12 +463,45 @@ class PanelTests(unittest.TestCase):
         self.registry.append({"key": "twin-claude", "provider": "claude", "session_id": sid, "role": "R", "person": "P"})
         diff.REGISTRY.write_text(json.dumps({"identities": self.registry}))
         self.claude_body("-synthetic-room", sid, "healthy")
-        self.claude_body("-synthetic-room", sid, None, name=sid[:20] + "ffff-ffff-ffffffffffff.jsonl")
+        self.claude_body("-second-store", sid, None)
         self.write_reports()
         self.run_main()
         row = self.panel()["residents"]["twin-claude"]
         self.assertEqual(row["binding"], "ambiguous")
         self.assertEqual(self.panel()["residents"]["sigma-claude"]["binding"], "one-live-body")
+
+    def test_capacity_unknown_is_reported_and_ranked_without_calling_it_critical(self):
+        self.codex_rows.clear()
+        self.claude_rows.clear()
+        self.claude_body("-synthetic-room", self.IDS["sigma"], "capacity-unknown")
+        self.write_reports()
+        code, out = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertGreater(diff.SEVERITY["capacity-unknown"], diff.SEVERITY["healthy"])
+        self.assertLess(diff.SEVERITY["capacity-unknown"], diff.SEVERITY["CRITICAL"])
+        self.assertIn("chronic_flagged=1 new=1", out)
+        self.assertIn("context fullness unknown", out)
+        self.assertIn("SHOULD_ALERT=1 ANY_CRITICAL=0", out)
+        aggregate = json.loads(diff.AGGREGATE_FILE.read_bytes())
+        self.assertEqual((aggregate["worst_verdict"], aggregate["counts"]["capacity-unknown"]),
+                         ("capacity-unknown", 1))
+        self.assertIn("check context usage", aggregate["next_action"])
+        row = self.panel()["residents"]["sigma-claude"]
+        self.assertEqual((row["binding"], row["verdict"]), ("one-live-body", "capacity-unknown"))
+
+    def test_malformed_ward_row_refuses_before_any_state_or_report_write(self):
+        import contextlib
+        import io
+
+        self.claude.write_text("12MB 1 0.0 0 0/0 - -(window-unknown) invalid healthy / invented\n")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code, out = self.run_main()
+        self.assertEqual((code, out), (2, ""))
+        self.assertEqual(err.getvalue().splitlines(), ["alerts: malformed Claude ward row 1"])
+        self.assertFalse(diff.STATE_FILE.exists())
+        self.assertFalse(diff.AGGREGATE_FILE.exists())
+        self.assertFalse(self.panel_file.exists())
 
     def test_a_ward_report_found_in_the_store_but_gone_is_missing(self):
         gone = self.root / "codex/sessions/2026/11/05" / f"rollout-2026-11-05T10-00-00-{self.IDS['alpha']}.jsonl"
@@ -401,6 +511,25 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(row["binding"], "missing")
         self.assertIn("not found", row["reason"])
         self.assertEqual(self.panel()["inventories"]["unresolved"]["missing"], {"compact-treadmill": 1})
+
+    def test_unreadable_claude_store_marks_panel_unavailable_without_partial_inventory(self):
+        hidden = diff.CLAUDE_PROJECTS / "-synthetic-room"
+        entries = Path.iterdir
+
+        def deny(path):
+            if path == hidden:
+                raise PermissionError("invented store denial")
+            return entries(path)
+
+        with mock.patch.object(Path, "iterdir", deny):
+            code, out = self.run_main()
+        self.assertEqual(code, 0)  # The already measured ward reports remain usable.
+        panel = self.panel()
+        reason = "unavailable (cannot scan Claude store folder or body metadata (PermissionError))"
+        self.assertEqual(panel["status"], reason)
+        self.assertIsNone(panel["inventories"])
+        self.assertIsNone(panel["residents"])
+        self.assertIn(f"status {reason}", out)
 
     def test_a_ward_without_rows_leaves_its_residents_unknown(self):
         self.claude_rows = []

@@ -334,6 +334,8 @@ The meter already exists: after every working turn, the provider writes the exac
 - **An estimate is not a measurement.** A wake estimate made before a rotation is an estimate; the successor's first reading is the measurement.
 - **The ledger is telemetry, not authority.** The source default is `logs/gauges/ledger.jsonl` (new files 0600, ignored by Git). The history moved here in place on 2026-11-04 with its inodes preserved (`archives/receipts/state-cutover-20261104.md`). A legacy `storage/gauges` would block default append; `--no-ledger` still prints a reading without writing. Explicit `--ledger` retains its selected-output interface, not migration authority. See the gauge specification and the map's bounded migration inventory.
 
+The [Claude clinic ward](ops/specs/scripts/vitals.md) uses the same usage reader and reviewed window table. `CRITICAL` capacity starts at the rotation line, not at a file or image size. `capacity-unknown` names the missing evidence; compaction damage remains a separate verdict. [Rounds](ops/specs/scripts/rounds.md) has quarter-hour user unit texts, but enabling or installing them requires a separate go.
+
 ---
 
 ## 4. Closeout

@@ -1,0 +1,6 @@
+[Unit]
+Description=Sessions clinic rounds
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash "@SESSIONS_ROOT@/ops/lib/scripts/rounds.sh"

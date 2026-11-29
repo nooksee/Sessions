@@ -55,7 +55,6 @@ TABLE = [
     ('ops/lib/scripts/conflicts.py', {"operator's first name": 1}, ""),
     ('ops/lib/scripts/redact.py', {"operator's first name": 2}, KEEP_REDACT_RULE),
     ('ops/lib/scripts/retention.py', {"operator's first name": 2}, ""),
-    ('ops/lib/scripts/vitals.py', {'user name': 6, 'working volume': 5}, ""),
     ('tools/test/test_alerts.py', {"operator's first name": 1}, ""),
     ('tools/test/test_alerts_arity.py', {'archive volume': 1}, ""),
     ('tools/test/test_closeout.py', {"operator's first name": 4}, ""),
@@ -179,9 +178,10 @@ class TheTable(unittest.TestCase):
         problems = differences(count_tree(ROOT, NEEDLES), TABLE, NEEDLES)
         self.assertEqual(problems, [], "\n".join(problems))
 
-    def test_every_needle_has_a_count_so_none_can_go_blank_unseen(self) -> None:
-        for needle in NEEDLES:
-            self.assertGreater(sum(row.get(needle, 0) for _, row, _ in TABLE), 0, needle)
+    def test_the_removed_user_name_has_a_zero_baseline_but_still_fails_on_a_hit(self) -> None:
+        zero = {needle for needle in NEEDLES if not any(row.get(needle, 0) for _, row, _ in TABLE)}
+        self.assertEqual(zero, {"user name"})
+        self.assertEqual(len(differences({"invented.py": {"user name": 1}}, [], NEEDLES)), 1)
 
     def test_the_table_has_one_row_per_path_and_no_empty_row(self) -> None:
         paths = [path for path, _, _ in TABLE]
