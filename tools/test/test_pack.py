@@ -13,11 +13,12 @@ import sys
 import subprocess
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
+SCRATCH = HERE.parents[1] / "var/tmp"
 spec = importlib.util.spec_from_file_location("pack", HERE.parents[1] / "ops/lib/scripts/pack.py")
 pack = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pack)
@@ -38,7 +39,8 @@ def tree(root: Path) -> dict[str, bytes]:
 
 class PackTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory(dir=HERE)
+        SCRATCH.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.tmp = tempfile.TemporaryDirectory(prefix="pack-test-", dir=SCRATCH)
         self.room = Path(self.tmp.name) / "room"
         (self.room / "storage/active").mkdir(parents=True)
         (self.room / "archives").mkdir()
@@ -134,6 +136,29 @@ class PackTest(unittest.TestCase):
         final = self.do_pack("zebra-20260101")
         (final / "MANIFEST").write_bytes((final / "MANIFEST").read_bytes() + b"extra\n")
         self.assertTrue(any("does not hash to the id" in f for f in pack.verify(self.room, final)))
+
+    def test_denied_directory_refuses_pack_and_verify(self) -> None:
+        case = self.room / "storage/active/zebra-20260101"
+        before = tree(case)
+        scandir = os.scandir
+        denied = case / "deep"
+
+        def denied_scan(path):
+            if isinstance(path, (str, Path)) and Path(path) == denied:
+                raise PermissionError("invented directory denial")
+            return scandir(path)
+
+        with patch.object(os, "scandir", side_effect=denied_scan):
+            with self.assertRaisesRegex(pack.Refused, "cannot scan a directory"):
+                self.do_pack(case.name)
+        self.assertEqual(tree(case), before)
+        self.assertEqual(pack.sets_in(self.room), {})
+        final = self.do_pack(case.name)
+        denied = final / "payload/deep"
+        with patch.object(os, "scandir", side_effect=denied_scan):
+            with self.assertRaisesRegex(pack.Refused, "cannot scan a directory"):
+                pack.verify(self.room, final)
+        self.assertEqual(pack.verify(self.room, final), [])
 
     def test_loose_files_pack_as_one_set_and_come_back(self) -> None:
         with self.assertRaises(pack.Refused):
@@ -276,6 +301,65 @@ class PackTest(unittest.TestCase):
         self.assertEqual(list((self.room / "archives/sessions").iterdir()), [])
         final = self.do_pack("zebra-20260101")                                      # and it packs again to the same id
         self.assertEqual(pack.verify(self.room, final), [])
+
+    def test_unpack_reverses_an_earlier_loose_move_when_a_later_move_fails(self) -> None:
+        final = self.do_pack("one.md", "two.json", set_name="loose")
+        before = tree(self.room)
+        rename = os.rename
+
+        def fail_second(source, dest):
+            if Path(source) == final / "payload/two.json":
+                self.assertTrue((self.room / "storage/active/one.md").is_file())
+                raise OSError("invented second move failure")
+            return rename(source, dest)
+
+        with patch.object(os, "rename", side_effect=fail_second):
+            with self.assertRaisesRegex(OSError, "invented second move failure"):
+                pack.unpack(self.room, final)
+        self.assertEqual(tree(self.room), before)
+        self.assertEqual(pack.verify(self.room, final), [])
+        self.assertEqual(pack.unpack(self.room, final), ["one.md", "two.json"])
+
+    def test_unpack_keeps_metadata_through_the_head_write_and_restores_a_changed_head(self) -> None:
+        self.do_pack("one.md", set_name="earlier")
+        final = self.do_pack("zebra-20260101")
+        before = tree(self.room)
+        head_before = (self.room / "SESSIONS.md").read_bytes()
+        update = pack.replace_head
+        saw_metadata = []
+
+        def fail_after_write(room, data):
+            if data == head_before:
+                return update(room, data)
+            saw_metadata.append(all((final / name).is_file() for name in ("SET.md", "MANIFEST")))
+            update(room, data)
+            raise OSError("invented failure after head update")
+
+        with patch.object(pack, "replace_head", side_effect=fail_after_write):
+            with self.assertRaisesRegex(OSError, "invented failure after head update"):
+                pack.unpack(self.room, final)
+        self.assertEqual(saw_metadata, [True])
+        self.assertEqual(tree(self.room), before)
+        self.assertEqual(pack.verify(self.room, final), [])
+        self.assertEqual(pack.unpack(self.room, final), ["zebra-20260101"])
+
+    def test_unpack_rolls_back_a_failure_during_metadata_cleanup(self) -> None:
+        final = self.do_pack("one.md", "two.json", set_name="loose")
+        before = tree(self.room)
+        unlink = os.unlink
+
+        def fail_record(path, *args, **kwargs):
+            if path == final / "SET.md":
+                self.assertFalse((final / "MANIFEST").exists())
+                raise OSError("invented cleanup failure")
+            return unlink(path, *args, **kwargs)
+
+        with patch.object(os, "unlink", side_effect=fail_record):
+            with self.assertRaisesRegex(OSError, "invented cleanup failure"):
+                pack.unpack(self.room, final)
+        self.assertEqual(tree(self.room), before)
+        self.assertEqual(pack.verify(self.room, final), [])
+        self.assertEqual(pack.unpack(self.room, final), ["one.md", "two.json"])
 
     def test_unpack_refuses_a_changed_set_and_an_occupied_place(self) -> None:
         final = self.do_pack("zebra-20260101")
@@ -432,6 +516,61 @@ class PackTest(unittest.TestCase):
         self.assertTrue(any(l.startswith("case") and l.endswith("zebra-20260101") for l in lines))
         self.assertTrue(any(l.startswith("no-index") and l.endswith("yak") for l in lines))
         self.assertEqual(sum(l.startswith("loose") for l in lines), 2)
+
+    def test_report_refuses_a_denied_folder_without_printing_partial_totals(self) -> None:
+        denied = self.room / "storage/active/zebra-20260101/deep"
+        before = tree(self.room)
+        scandir = os.scandir
+
+        def scan(path):
+            if isinstance(path, (str, Path)) and Path(path) == denied:
+                raise PermissionError("invented report scan denial")
+            return scandir(path)
+
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(os, "scandir", side_effect=scan), redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(pack.main(["--room", str(self.room), "report"]), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(err.getvalue().splitlines(), ["refused: cannot scan a directory (PermissionError)"])
+        self.assertEqual(tree(self.room), before)
+
+    def test_pack_reports_child_lookup_and_file_read_denials_on_one_line(self) -> None:
+        case = self.room / "storage/active/zebra-20260101"
+        with pack.writer_lock(self.room):
+            pass
+        before = tree(self.room)
+        args = ["--room", str(self.room), "pack", case.name, "--owner", "zebra-keeper", "--operation", "invented"]
+
+        for name, target in (("lstat", case / "deep/c.md"), ("open", case / "a.txt")):
+            real = getattr(os, name)
+
+            def deny(path, *args, **kwargs):
+                if isinstance(path, (str, Path)) and Path(path) == target:
+                    raise PermissionError("invented permission denial")
+                return real(path, *args, **kwargs)
+
+            out, err = io.StringIO(), io.StringIO()
+            with self.subTest(call=name), patch.object(os, name, side_effect=deny), redirect_stdout(out), redirect_stderr(err):
+                self.assertEqual(pack.main(args), 2)
+                self.assertEqual(out.getvalue(), "")
+                self.assertEqual(err.getvalue().splitlines(), ["refused: permission denied"])
+            self.assertEqual(tree(self.room), before)
+
+    def test_verify_does_not_treat_an_unreadable_record_as_nonprivate(self) -> None:
+        final = self.do_pack("zebra-20260101")
+        (final / "payload/a.txt").write_bytes(b"changed")
+        open_file = os.open
+
+        def deny(path, *args, **kwargs):
+            if isinstance(path, (str, Path)) and Path(path) == final / "SET.md":
+                raise PermissionError("invented record denial")
+            return open_file(path, *args, **kwargs)
+
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(os, "open", side_effect=deny), redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(pack.main(["--room", str(self.room), "verify", final.name]), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(err.getvalue().splitlines(), ["refused: permission denied"])
 
     def test_head_rewrite_preserves_a_preexisting_part_file(self) -> None:
         self.do_pack("zebra-20260101")

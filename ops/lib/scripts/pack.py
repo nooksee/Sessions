@@ -239,6 +239,11 @@ def refuse_holders(paths: list[Path]) -> None:
         print(f"warning: holder status unknown for {len(unobserved_foreign)} process(es) of another user", file=sys.stderr)
 
 
+def refuse_scan(error: OSError) -> None:
+    """A directory scan cannot establish a complete inventory after an I/O error."""
+    raise Refused(f"cannot scan a directory ({type(error).__name__})") from error
+
+
 def manifest_of(root: Path) -> tuple[bytes, int, int]:
     """The manifest of everything under root: bytes, the count of files, the sum of their sizes.
 
@@ -248,7 +253,7 @@ def manifest_of(root: Path) -> tuple[bytes, int, int]:
     no_link_path(root)
     lines: list[tuple[bytes, bytes]] = []
     files = total = 0
-    for folder, subfolders, names in os.walk(root, followlinks=False):
+    for folder, subfolders, names in os.walk(root, onerror=refuse_scan, followlinks=False):
         base = Path(folder)
         no_link_path(base)
         for sub in list(subfolders):
@@ -319,6 +324,8 @@ def record_field(folder: Path, label: str) -> str:
     """The value of one `- Label: value` line of a set's record; empty when the line is absent."""
     try:
         text = read_regular(folder / "SET.md").decode("utf-8")
+    except PermissionError:
+        raise  # an unreadable record does not establish that a field is absent
     except OSError:
         return ""
     mark = f"- {label}: "
@@ -601,8 +608,7 @@ def verify(room: Path, folder: Path) -> list[str]:
 @writer
 def unpack(room: Path, folder: Path) -> list[str]:
     """Put a set back into storage/active and move the head to the set that is then newest. Returns the restored names."""
-    # The head is not looked at here: a pack that was cut off between its last rename and its head is
-    # reversed this way. Any fault in the bytes refuses.
+    # The head need not name the set: an interrupted pack can be reversed here.
     faults = verify(room, folder)
     if faults:
         raise Refused("the set does not verify, so it is not put back: " + "; ".join(faults))
@@ -611,11 +617,18 @@ def unpack(room: Path, folder: Path) -> list[str]:
     folders = ordered_sets(room)
     if any(record_field(other, "Previous") + "\n" == head_line(folder) for other in folders if other != folder):
         raise Refused("a newer kept set names this one as previous; put the newer set back first")
-    head_bytes(room)
+    head_before = head_bytes(room)
+    next_set = next((other for other in folders if other != folder), None)
+    head_after = head_line(next_set).encode("utf-8") if next_set is not None else None
     payload = folder / "payload"
-    set_md = read_regular(folder / "SET.md").decode("utf-8")
+    record, manifest = folder / "SET.md", folder / "MANIFEST"
+    metadata = {node: (read_regular(node), stat.S_IMODE(node.lstat().st_mode)) for node in (manifest, record)}
+    set_md = metadata[record][0].decode("utf-8")
     source = next((line[len("- Source: "):] for line in set_md.splitlines() if line.startswith("- Source: ")), "")
-    if source.endswith("/"):                         # one case folder
+    if not source:
+        raise Refused("the set has no active-lane source to restore")
+    one_folder = source.endswith("/")
+    if one_folder:
         targets = [(payload, active / Path(source.rstrip("/")).name)]
     else:
         names = [Path(part.strip()).name for part in source.split(",") if part.strip()]
@@ -626,14 +639,68 @@ def unpack(room: Path, folder: Path) -> list[str]:
     for _, back in targets:
         if back.exists() or back.is_symlink():
             raise Refused(f"storage/active/{back.name} exists; nothing is replaced")
-    for there, back in targets:
-        os.rename(there, back)
-    if payload.is_dir():
-        payload.rmdir()
-    os.unlink(folder / "MANIFEST")
-    os.unlink(folder / "SET.md")
-    folder.rmdir()
-    write_head(room)
+    folder_mode = stat.S_IMODE(folder.lstat().st_mode)
+    payload_mode = stat.S_IMODE(payload.lstat().st_mode)
+    moved = []
+    try:
+        for there, back in targets:
+            os.rename(there, back)
+            moved.append((there, back))
+        if head_before != head_after:
+            replace_head(room, head_after)
+        # Leave both records in place through the head update. The preimages also
+        # let a failed cleanup restore a record already removed.
+        for node in metadata:
+            os.unlink(node)
+        if not one_folder:
+            payload.rmdir()
+        folder.rmdir()
+    except BaseException:
+        recovery_faults = []
+
+        def undo(action, *args):
+            try:
+                action(*args)
+            except (OSError, Refused) as error:
+                recovery_faults.append(error)
+
+        def ensure_directory(path, mode):
+            no_link_path(path)
+            path.mkdir(mode=mode, exist_ok=True)
+
+        def move_back(there, back):
+            no_link_path(back.parent)
+            no_link_path(there.parent)
+            if there.exists() or there.is_symlink():
+                raise Refused("an unpack rollback path is occupied")
+            os.rename(back, there)
+
+        def restore_metadata(node, before, mode):
+            try:
+                held = read_regular(node)
+            except FileNotFoundError:
+                write_new(node, before, mode)
+            else:
+                if held != before:
+                    raise Refused("unpack rollback would replace changed metadata")
+
+        def put_back_head():
+            if head_bytes(room) != head_before:
+                replace_head(room, head_before)
+
+        undo(ensure_directory, folder, folder_mode)
+        if not one_folder:
+            undo(ensure_directory, payload, payload_mode)
+        for there, back in reversed(moved):
+            undo(move_back, there, back)
+        for node, (before, mode) in metadata.items():
+            undo(restore_metadata, node, before, mode)
+        # Do not point the head at a set whose rollback did not complete.
+        if not recovery_faults:
+            undo(put_back_head)
+        if recovery_faults:
+            raise Refused("unpack rollback was incomplete; reconcile retained payload, metadata and head") from recovery_faults[0]
+        raise
     return [back.name for _, back in targets]
 
 
@@ -645,18 +712,29 @@ def report(room: Path, today: datetime.date) -> list[str]:
     for entry in sorted(active.iterdir()):
         if entry.name == ".gitkeep":
             continue
-        if entry.is_symlink():
+        info = entry.lstat()
+        if stat.S_ISLNK(info.st_mode):
             out.append(f"link     {entry.name}: a link at the root of storage/active")
             continue
-        files = [f for f in entry.rglob("*") if not f.is_symlink() and f.is_file()] if entry.is_dir() else [entry]
-        size = sum(f.stat().st_size for f in files)
-        newest = max((f.stat().st_mtime for f in files), default=entry.stat().st_mtime)
-        age = (today - datetime.date.fromtimestamp(newest)).days
-        if entry.is_dir():
+        if stat.S_ISDIR(info.st_mode):
+            files = []
+            for folder, _, names in os.walk(entry, onerror=refuse_scan, followlinks=False):
+                base = Path(folder)
+                no_link_path(base)
+                for name in names:
+                    node = (base / name).lstat()
+                    if stat.S_ISDIR(node.st_mode):
+                        raise Refused("a directory was not classified for descent during the report scan")
+                    if stat.S_ISREG(node.st_mode):
+                        files.append(node)
             index = entry / "CASE.md"
             kind = "case    " if not index.is_symlink() and index.is_file() else "no-index"
         else:
+            files = [info]
             kind = "loose   "
+        size = sum(node.st_size for node in files)
+        newest = max((node.st_mtime for node in files), default=info.st_mtime)
+        age = (today - datetime.date.fromtimestamp(newest)).days
         out.append(f"{kind} {len(files):5d} files {size:12d} bytes  last written {age:3d} d ago  {entry.name}")
     return out
 
@@ -713,6 +791,9 @@ def main(argv: list[str]) -> int:
             print("put back: " + ", ".join(f"storage/active/{n}" for n in names))
     except Refused as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
+        return 2
+    except PermissionError:
+        print("refused: permission denied", file=sys.stderr)
         return 2
     return 0
 

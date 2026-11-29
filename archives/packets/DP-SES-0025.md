@@ -42,11 +42,11 @@ The packer that emptied storage/active lands on main, so that no operational fil
 
 ## Results
 
-- Closed: 2026-11-29T07:55:17Z
+- Closed: 2026-11-29T17:17:31Z
 - Contractor: joe-codex
 - Paths changed: 19
 - Deviations: 1
-- Tree: tree d8c5115b6de56b6b53f7aeb1b42a4997ec6761c3
+- Tree: tree 6d01b24b82ce79db24c8d652259befdd39945e02
 - Gate: exit 0 in 0 s: tools/test/test_alerts.py
 - Gate: exit 0 in 0 s: tools/test/test_alerts_arity.py
 - Gate: exit 0 in 0 s: tools/test/test_archive.py
@@ -64,9 +64,9 @@ The packer that emptied storage/active lands on main, so that no operational fil
 - Gate: exit 0 in 0 s: tools/test/test_filing.py
 - Gate: exit 0 in 0 s: tools/test/test_fingerprint.py
 - Gate: exit 0 in 0 s: tools/test/test_gate.py
-- Gate: exit 0 in 4 s: tools/test/test_gauge.py
+- Gate: exit 0 in 3 s: tools/test/test_gauge.py
 - Gate: exit 0 in 0 s: tools/test/test_history.py
-- Gate: exit 0 in 2 s: tools/test/test_identity.py
+- Gate: exit 0 in 1 s: tools/test/test_identity.py
 - Gate: exit 0 in 0 s: tools/test/test_identity_held.py
 - Gate: exit 0 in 0 s: tools/test/test_images.py
 - Gate: exit 0 in 0 s: tools/test/test_inventory.py
@@ -74,14 +74,14 @@ The packer that emptied storage/active lands on main, so that no operational fil
 - Gate: exit 0 in 0 s: tools/test/test_janitor.py
 - Gate: exit 0 in 0 s: tools/test/test_limits.py
 - Gate: exit 0 in 0 s: tools/test/test_media.py
-- Gate: exit 0 in 8 s: tools/test/test_mind.py
+- Gate: exit 0 in 7 s: tools/test/test_mind.py
 - Gate: exit 0 in 0 s: tools/test/test_miner.py
 - Gate: exit 0 in 1 s: tools/test/test_myself.py
 - Gate: exit 0 in 1 s: tools/test/test_name_counts.py
 - Gate: exit 0 in 2 s: tools/test/test_notice.py
 - Gate: exit 0 in 2 s: tools/test/test_open.py
 - Gate: exit 0 in 0 s: tools/test/test_pack.py
-- Gate: exit 0 in 43 s: tools/test/test_packet.py
+- Gate: exit 0 in 41 s: tools/test/test_packet.py
 - Gate: exit 0 in 2 s: tools/test/test_prepare.py
 - Gate: exit 0 in 0 s: tools/test/test_pressure.py
 - Gate: exit 0 in 0 s: tools/test/test_prime.py
@@ -92,7 +92,7 @@ The packer that emptied storage/active lands on main, so that no operational fil
 - Gate: exit 0 in 0 s: tools/test/test_retention.py
 - Gate: exit 0 in 0 s: tools/test/test_role_names.py
 - Gate: exit 0 in 1 s: tools/test/test_ror_join.py
-- Gate: exit 0 in 315 s: tools/test/test_rotate.py
+- Gate: exit 0 in 275 s: tools/test/test_rotate.py
 - Gate: exit 0 in 0 s: tools/test/test_rotation.py
 - Gate: exit 0 in 0 s: tools/test/test_rounds.py
 - Gate: exit 0 in 0 s: tools/test/test_sandbox.py
@@ -105,29 +105,25 @@ The packer that emptied storage/active lands on main, so that no operational fil
 - Gate: exit 0 in 0 s: tools/test/test_watch.py
 - Gate: exit 0 in 0 s: tools/test/test_workers.py
 - Gate: exit 0 in 0 s: ops/bin/help --test
-- Gate: exit 0 in 2 s: ops/bin/template --test
+- Gate: exit 0 in 1 s: ops/bin/template --test
 
 ## Narrative
 
-Adopted the corrected one-line head and record-derived listing in place of the audited index, with 19 pack and 17 take tests on the imported baseline; the Manager reported using the corrected sources before the Auditor read them and reported the subsequent review. On the audited bytes in scratch, the failed record rename changed the head and a private loose-set pointer showed its count; both tests passed on corrected bytes, and the ignore and safe internal-link regressions passed without a manufactured failure. Busy locks, foreign parts, holder metadata, backward-clock chain order, linked paths, private counts and the private reason have regression coverage; the binary and its guidance file finished cases without changing existing records. For F1, the first scratch run also found denied caller-UID views, so the final check reports known permission gaps separately as unknown, still checks readable views and refuses an observed holder or unestablished ownership; the free scratch case packed and verified, and the same-UID held case refused without changing its source or head. For F2, the take spec now says which material stays out of Git and unpublished, and that a private set keeps its own counts inside. Deviation 1, carried from the first close: an inherited test briefly queried live process metadata before its synthetic fixture was fixed; this rework added no deviation and touched no live set.
+The audit rework makes an unreadable folder refuse the active-lane report without printing partial totals. Take opens the owned copy root before cleanup, names any unfinished copy it cannot remove, and attempts to restore the prior head regardless. Permission denials are single-line refusals, and an unreadable record cannot be treated as missing its privacy field. Six regression tests detected the old behavior, and four real-mode probes passed in invented rooms. One earlier deviation is carried: a prototype take fixture briefly queried real process metadata before it was isolated, and changed no state. No live set was used in this rework.
 
 ## Audit
 
 - Verdict: PASS
 - Auditor: claude-bernard
-- Audited: 2026-11-29T07:57:39Z
-- Tree: tree d8c5115b6de56b6b53f7aeb1b42a4997ec6761c3
+- Audited: 2026-11-29T17:32:46Z
+- Tree: tree 6d01b24b82ce79db24c8d652259befdd39945e02
 
 ## Audit note
 
-PASS, round 2. Round 1 was FAIL on two findings. Read by difference from the round 1 tree: six files.
+Round 4, by difference from the round 3 tree. PASS.
 
-F1 answered. A denied view of a process whose owner can be read is now unknown and counted on stderr, the caller's processes and other users' apart; readable views of that process still count, and a denied process of unknown owner still refuses. The pack spec states the limit: an unknown is not a negative finding, and source writers are stopped first. Measured by me on the live process table: a free scratch folder passes, with 3 caller and 287 foreign processes unknown; the same folder held as a working folder by my child process refuses; a file held open by my process refuses.
+The three asks are met. report walks with refuse_scan and refuses a denied folder with no partial row: at mode 000, 300 and 600, exit 2, one line, stdout empty. drop_own_copy opens the owned root before its walk and each folder before descent, and follows no link; a copy with its root and folders at mode 000 is removed whole. A folder at mode 600 or an unreadable file is a one-line refusal, exit 2, in pack, report, verify, take and unpack. Suites pass, 37 and 32 tests; each of the six new tests fails on the round 3 code. On an export of the tree all 57 suites pass, the rotate suite run alone (630 tests) after my time limit cut it short.
 
-F2 answered. The take spec now says the kept lane, manifests, source paths and head stay out of Git and unpublished, and a private set keeps its counts inside.
+Round 3 holds, with real modes and no mocks: take refuses the room, a folder in it, an ancestor and the root, and leaves no copy and no head; unpack rolls back a real head write failure and a real cleanup failure, then retries clean. Every directory walk in both tools, found by a search for the kind, has the handler or raises.
 
-Held: both suites pass on my copy, 30 and 27. The two new tests error on the round 1 code and pass on this tree. The leaf gives 59 gates at exit 0.
-
-For use: the caller processes that cannot be read are the real gap for a pack, so read the warnings before relying on one.
-
-Nit, from round 1 code: one refusal reads a open file. No change asked.
+Note, not a fail reason: verify ID reads SET.md only when the payload differs, so a set whose record is unreadable but whose payload matches gives 0 faults, exit 0. Its stated claim is the payload against the manifest, and verify of all sets refuses. A later packet could check the record.
