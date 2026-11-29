@@ -29,4 +29,4 @@ On the operator's word of 2026-11-08 tier 2 is a folder on the large external dr
 
 ## Anecdotal Anchor
 
-Proposal P5.3 (`storage/active/review-20261107/p5-3-custody-by-day.md`, passed by the Auditor at 4e08f68d), and the Auditor's condition on it: a release that rests on audited custody waits for the batch's close or for an audit of that one item.
+Proposal P5.3 (`p5-3-custody-by-day.md` in case `review-20261107`; `SESSIONS.md` locates the case after packing) passed by the Auditor at 4e08f68d. The Auditor's condition: a release that rests on audited custody waits for the batch's close or for an audit of that one item.

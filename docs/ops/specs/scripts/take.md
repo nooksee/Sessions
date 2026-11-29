@@ -1,0 +1,22 @@
+# Technical Specification: take
+
+Script: `ops/lib/scripts/take.py`. Tests: `tools/test/test_take.py` (TEST-59). Original writer: `session-doctor`. Adopting writer: `joe-codex`. Status: implemented; no scheduled execution.
+
+## First Principles Rationale
+
+An external preserved set can join the room's kept sets without altering the source. The readback and optional expected ID bind what was copied; they never authorize removal from the source medium.
+
+## Mechanics and Sequencing
+
+1. Use [pack take](../binaries/pack.md) with an absolute external directory or regular loose files, a registered owner and an operation. Loose files require `--set-name`. Linked source components and sources inside the room are refused, and the input is never renamed or removed.
+2. Under the same lock as [pack](pack.md), check space plus a two-GiB reserve. Hash while copying into an owned staging set. Read back the staged payload; compare its manifest and check `--expect-id` when supplied. Refuse duplicate IDs. Copy link text, not link targets.
+3. Write the record and manifest, place the set under `archives/sessions/`, and advance `SESSIONS.md` from the recorded predecessor. If a late step fails, discard only the new copy and attempt to restore the old head. A taken set has no active-lane origin and cannot be unpacked there.
+4. Use `--private` only for material the law protects or the operator designated (PoT 5.1.4). The record omits file and byte counts, but the manifest remains inside the private set. The `make_private` source helper replaces only the record of an eligible taken set, under the same lock; it changes neither head nor manifest. It is not a command-line subcommand.
+
+## Anecdotal Anchor
+
+The earlier private loose-set format printed a count in its root pointer. One-line heads no longer carry that information. The private reason in the record is law or operator designation, not a standing preference of a resident.
+
+## Integrity Filter Warnings
+
+The copy is not an independent custody clearance. Keep the kept lane, manifests, source paths and head out of Git and do not publish them. A private set's file and byte counts stay inside that set (PoT 5.1.4). Do not infer authorization to read or change another set from the availability of this tool.

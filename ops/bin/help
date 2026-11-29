@@ -370,7 +370,8 @@ show_menu() {
   printf '%sBinaries%s (ops/bin)\n' "$bold" "$reset"
   printf '  %sopen%s       the read-in: the law on your own screen, by function, and a record that it was shown\n' "$cyan" "$reset"
   printf '  %shelp%s       this page; read-in check, spec status, doctrine index, search\n' "$cyan" "$reset"
-  printf '  %stemplate%s   new tool skeleton: script, spec, test, and a registry row printed for its writer\n\n' "$cyan" "$reset"
+  printf '  %stemplate%s   new tool skeleton: script, spec, test, and a registry row printed for its writer\n' "$cyan" "$reset"
+  printf '  %spack%s       file finished cases and read or verify kept sets\n\n' "$cyan" "$reset"
 
   printf '%sHelp modes%s\n' "$bold" "$reset"
   printf '  %sread%s          the read-in order: present, line count, placeholder lines\n' "$cyan" "$reset"
@@ -550,6 +551,7 @@ run_self_test() {
   expect "menu shows the loop" contains "$out" "$LOOP_LINE"
   expect "menu lists template" contains "$out" "template"
   expect "menu lists open" contains "$out" "the read-in: the law on your own screen"
+  expect "menu lists pack" contains "$out" "file finished cases and read or verify kept sets"
   expect "menu distinguishes tracked storage skeleton from private payload" contains "$out" "only the declared skeleton is versioned"
   passed=$((passed + 1))
 

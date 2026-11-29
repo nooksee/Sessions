@@ -1,0 +1,15 @@
+#!/usr/bin/env -S python3 -I -B
+"""Route the room's pack commands without changing their arguments or exit status."""
+
+import os
+import sys
+from pathlib import Path
+
+
+if __name__ == "__main__":
+    arguments = sys.argv[1:]
+    script = "pack.py"
+    if arguments[:1] == ["take"]:
+        script, arguments = "take.py", arguments[1:]
+    path = Path(__file__).resolve().parents[1] / "lib/scripts" / script
+    os.execv(sys.executable, [sys.executable, "-I", "-B", str(path), *arguments])
