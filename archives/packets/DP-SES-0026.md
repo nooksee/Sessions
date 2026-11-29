@@ -47,18 +47,18 @@ The clinic calls a Claude body critical by its bytes on disk, which after many c
 
 ## Results
 
-- Closed: 2026-11-29T20:03:08Z
+- Closed: 2026-11-29T20:49:09Z
 - Contractor: joe-codex
 - Paths changed: 19
 - Deviations: 0
-- Tree: tree 882d79c9ddbc689bdfe730ccaa373fd6ee012d74
-- Gate: exit 0 in 0 s: tools/test/test_alerts.py
+- Tree: tree a43cc574cdc47489efb558458e3b0fbe973d7b13
+- Gate: exit 0 in 1 s: tools/test/test_alerts.py
 - Gate: exit 0 in 0 s: tools/test/test_alerts_arity.py
 - Gate: exit 0 in 0 s: tools/test/test_archive.py
 - Gate: exit 0 in 0 s: tools/test/test_bloat.py
 - Gate: exit 0 in 0 s: tools/test/test_capsule.py
 - Gate: exit 0 in 0 s: tools/test/test_chamber.py
-- Gate: exit 0 in 12 s: tools/test/test_closeout.py
+- Gate: exit 0 in 13 s: tools/test/test_closeout.py
 - Gate: exit 0 in 0 s: tools/test/test_condense.py
 - Gate: exit 0 in 0 s: tools/test/test_conflicts.py
 - Gate: exit 0 in 1 s: tools/test/test_constitution.py
@@ -71,7 +71,7 @@ The clinic calls a Claude body critical by its bytes on disk, which after many c
 - Gate: exit 0 in 0 s: tools/test/test_gate.py
 - Gate: exit 0 in 4 s: tools/test/test_gauge.py
 - Gate: exit 0 in 0 s: tools/test/test_history.py
-- Gate: exit 0 in 2 s: tools/test/test_identity.py
+- Gate: exit 0 in 1 s: tools/test/test_identity.py
 - Gate: exit 0 in 0 s: tools/test/test_identity_held.py
 - Gate: exit 0 in 0 s: tools/test/test_images.py
 - Gate: exit 0 in 0 s: tools/test/test_inventory.py
@@ -86,18 +86,18 @@ The clinic calls a Claude body critical by its bytes on disk, which after many c
 - Gate: exit 0 in 3 s: tools/test/test_notice.py
 - Gate: exit 0 in 2 s: tools/test/test_open.py
 - Gate: exit 0 in 0 s: tools/test/test_pack.py
-- Gate: exit 0 in 49 s: tools/test/test_packet.py
-- Gate: exit 0 in 3 s: tools/test/test_prepare.py
+- Gate: exit 0 in 43 s: tools/test/test_packet.py
+- Gate: exit 0 in 2 s: tools/test/test_prepare.py
 - Gate: exit 0 in 0 s: tools/test/test_pressure.py
 - Gate: exit 0 in 0 s: tools/test/test_prime.py
-- Gate: exit 0 in 1 s: tools/test/test_pycharm.py
-- Gate: exit 0 in 11 s: tools/test/test_redact.py
+- Gate: exit 0 in 0 s: tools/test/test_pycharm.py
+- Gate: exit 0 in 9 s: tools/test/test_redact.py
 - Gate: exit 0 in 0 s: tools/test/test_reid.py
 - Gate: exit 0 in 0 s: tools/test/test_resources.py
 - Gate: exit 0 in 0 s: tools/test/test_retention.py
 - Gate: exit 0 in 0 s: tools/test/test_role_names.py
 - Gate: exit 0 in 1 s: tools/test/test_ror_join.py
-- Gate: exit 0 in 437 s: tools/test/test_rotate.py
+- Gate: exit 0 in 292 s: tools/test/test_rotate.py
 - Gate: exit 0 in 0 s: tools/test/test_rotation.py
 - Gate: exit 0 in 0 s: tools/test/test_rounds.py
 - Gate: exit 0 in 0 s: tools/test/test_sandbox.py
@@ -109,24 +109,28 @@ The clinic calls a Claude body critical by its bytes on disk, which after many c
 - Gate: exit 0 in 0 s: tools/test/test_vitals.py
 - Gate: exit 0 in 0 s: tools/test/test_watch.py
 - Gate: exit 0 in 0 s: tools/test/test_workers.py
-- Gate: exit 0 in 2 s: ops/bin/help --test
+- Gate: exit 0 in 0 s: ops/bin/help --test
 - Gate: exit 0 in 2 s: ops/bin/template --test
 
 ## Narrative
 
-The audit rework shares a directory scan between the Claude ward and panel, so a denied store refuses the report or makes the panel unavailable without partial counts. Rounds now validates both collector exit codes and output markers before invoking alerts, preserves diagnostic output, and leaves the previous alert state and aggregate alone after a failed ward. A valid critical Claude exit still reaches alerts, and a header-only Codex report remains valid. Invented denied stores and crashed or incomplete ward reports exercise the refusals. No live body, unit or service was changed.
+The review rework gives each Claude body a store-relative file tag, so copies of one registered session keep separate verdicts regardless of row order. The panel uses the same key and leaves the resident binding ambiguous when more than one copy exists. Strict alert parsing refuses a repeated key before any state, aggregate or panel write. The shared registry label trims both name fields, so the ward and panel agree on padded names. Synthetic regressions cover both copy orders, refusal with prior projections, and the whitespace binding. The rounds service template now accepts exit 2 as a successful run, pinned by the service test, while the clinic log carries the critical finding and the wrapper exit codes stay unchanged.
 
 ## Audit
 
 - Verdict: PASS
 - Auditor: claude-bernard
-- Audited: 2026-11-29T20:15:04Z
-- Tree: tree 882d79c9ddbc689bdfe730ccaa373fd6ee012d74
+- Audited: 2026-11-29T20:58:07Z
+- Tree: tree a43cc574cdc47489efb558458e3b0fbe973d7b13
 
 ## Audit note
 
-Round 2, by difference from the round 1 tree. PASS.
+Round 3, by difference from the round 2 tree: the three review comments and the unit change. PASS.
 
-Both fails are fixed. vitals lists the store folder by folder and refuses whole, exit 1 and no rows, when the root or a store folder cannot be read: with the only critical body in a store at mode 000, 300 or 600 it now refuses where it printed healthy. The alerts panel uses the same lister and says it is unavailable, with no partial inventory. rounds.sh requires telemetry exit 0 with its header and vitals exit 0 or 2 with its worst verdict line; otherwise it logs a mechanism failure, skips alerts and exits 1. Run for real in scratch with a denied store, it exited 1 and left the prior aggregate as it was; readable, it exited 2 with the critical action. Suites pass, 13, 55, 6 and 26 tests; the new tests fail on the round 1 code in 8 subtests. All 57 suites pass on an export of the tree. The real store reads as before, 23 bodies, exit 2.
+The review fixes hold. A Claude patient key carries a tag of the store-relative path, so two copies of one session make two keys; the strict parser refuses a repeated key before any state, aggregate or panel is written; registry names are trimmed once, where the label is built; a session with two copies on disk binds as ambiguous. In scratch, one session in two store folders, one copy healthy and one critical, gave two rows and an aggregate of worst CRITICAL, 1 critical and 1 healthy; padded names came out trimmed.
 
-Notes, not fail reasons. telemetry, outside this scope, finds Codex rollouts with rglob, which skips an unreadable folder, so the Codex ward keeps the blind spot this round closed for the Claude ward; a later packet could give it the same lister. An unreadable window table makes every body window-unknown: explicit, but the reason does not say the table was unreadable.
+The service records exit 2 as success, so a failed service means a broken mechanism; rendered, it passes systemd-analyze verify. Suites pass, 14, 58, 6 and 26 tests; the new tests fail on the round 2 code. All 57 suites pass on an export of the tree.
+
+A condition on the timer install, not a fail reason: the installed indicator, release commit 4f4030d1, knows eight verdict words and not capacity-unknown, so an aggregate whose worst verdict is capacity-unknown reads there as unavailable. That fails toward unknown, not healthy, and shows only once the timer refreshes the aggregate. Before that install, the indicator learns the word by its own reviewed change, or the install states the limit for the operator's go.
+
+Note: parse_codex still keeps the last row per name; no rollout name is held twice today.

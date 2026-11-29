@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import importlib.util
 import json
+import os
 import stat
 import sys
 from pathlib import Path
@@ -89,12 +91,16 @@ def claude_names(identities: list) -> dict[str, str]:
         seen.add(native)
         if all(isinstance(v, str) and v.strip() and len(v.splitlines()) == 1 and
                not v.endswith(("\r", "\n")) for v in (role, person)):
-            names[native] = f"{role} ({person})"
+            names[native] = f"{role.strip()} ({person.strip()})"
     return {key: name for key, name in names.items() if key not in ambiguous}
 
 
 def patient_label(path: Path, names: dict[str, str]) -> str:
-    return f"{names.get(path.stem, path.parent.name)} / {path.name[:20]}"
+    # Key the body by its store-relative name, not the display name or short
+    # session prefix. Use a tag so a registered label does not expose its store.
+    relative = os.fsencode(path.parent.name) + b"/" + os.fsencode(path.name)
+    tag = hashlib.sha256(relative).hexdigest()[:16]
+    return f"{names.get(path.stem, path.parent.name)} [{tag}] / {path.name[:20]}"
 
 
 class ClaudeStoreError(OSError):

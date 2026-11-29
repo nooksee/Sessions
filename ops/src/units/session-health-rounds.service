@@ -3,4 +3,5 @@ Description=Sessions clinic rounds
 
 [Service]
 Type=oneshot
+SuccessExitStatus=2
 ExecStart=/bin/bash "@SESSIONS_ROOT@/ops/lib/scripts/rounds.sh"

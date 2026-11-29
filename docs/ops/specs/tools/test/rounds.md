@@ -24,7 +24,7 @@ session-body reader. It writes no files.
 2. Bash accepts its syntax.
 3. The wrapper retains local collectors and reporting, contains no drift
    detector or state, and retains the critical alert branch.
-4. The service template is a user oneshot that selects the room wrapper.
+4. The service template is a user oneshot that selects the room wrapper and records exit 2 as success.
 5. The timer names that service and schedules quarter hours.
 6. The texts carry exactly one room placeholder and no host-specific root.
 

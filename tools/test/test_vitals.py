@@ -145,10 +145,19 @@ class VitalsTests(unittest.TestCase):
         before = self.body.read_bytes(), other.read_bytes()
         code, out = self.report()
         self.assertEqual(code, 0)
-        self.assertIn(f"Reviewer (Zebra) / {NATIVE[:20]}", out)
-        self.assertIn("synthetic-store / unregistered.jsonl", out)
+        self.assertRegex(out, rf"Reviewer \(Zebra\) \[[0-9a-f]{{16}}\] / {NATIVE[:20]}")
+        self.assertRegex(out, r"synthetic-store \[[0-9a-f]{16}\] / unregistered\.jsonl")
         self.assertEqual((self.body.read_bytes(), other.read_bytes()), before)
         self.assertEqual(vitals.claude_names([row, dict(row)]), {})
+
+    def test_patient_labels_separate_equal_display_names_and_prefixes(self):
+        second_native = NATIVE[:-1] + "b"
+        names = {native: "Reviewer (Zebra)" for native in (NATIVE, second_native)}
+        bodies = [self.body, self.root / "second-store" / self.body.name,
+                  self.body.with_name(f"{second_native}.jsonl")]
+        labels = [vitals.patient_label(body, names) for body in bodies]
+        self.assertEqual(len(set(labels)), len(bodies))
+        self.assertTrue(all(label.endswith(f" / {NATIVE[:20]}") for label in labels))
 
     def test_unreadable_body_has_no_invented_counts(self):
         self.usage()
