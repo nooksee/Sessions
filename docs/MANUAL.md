@@ -162,6 +162,7 @@ A packet's leaf names, by registry key, who carries each of the four delivery fu
 - **Working files are latest-wins and disposable.** The draft (`storage/handoff/PACKET.md`), the gate log (`storage/handoff/RESULTS.md`) and the worktree have fixed names; the newest replaces the last; none is committed.
 - **The leaf is the one kept record.** `archives/packets/DP-SES-NNNN.md` holds the contract, the measured results and the verdict. It is public: it cites a decision by ledger number or digest and never quotes.
 - **Board and ledger lines ride in the packet that causes them.** `NOW.md` and `RoR.md` are named in its scope; there is no pull request for a line alone.
+- **A tooling packet answers five design questions first.** Before a linter, script, guard or validation binary is built, the Control room's design discipline asks whether the fault can be prevented by structure instead of detected. The work order answers, the narrative reports at the close, and the Auditor checks (field guide, section 4, agreement 9).
 - **The operator's part is one paste per packet,** to the Orchestrator: ship. Everything before it reaches a resident as other work does.
 - **When a station refuses, it says what to do.** Only the tool writes a leaf: one edited by hand is refused, and `restore` puts back the leaf the tool last wrote. `abandon` keeps the work as a patch. The recovery table is in the spec.
 - **The required check judges the same rules on GitHub.** A pull request that is not one valid packet does not merge, whoever opens it.
