@@ -322,9 +322,13 @@ Rotation (docs/MANUAL.md sections 6 and 9; docs/ops/specs/scripts/rotate.md)
   says hello. rotate.py runs the synthetic dry-run phases; it starts no provider
   and changes no binding.
 
-The operator's prompts (RUNBOOK-05, docs/ops/specs/runbook/ccgui.md)
-  Master: ops/src/runbook/ccgui/prompts.json. An exclamation mark in CC GUI's
-  chat input lists them.
+The operator's prompts (RUNBOOK-05 and RUNBOOK-06, docs/ops/specs/runbook/ccgui.md
+and claudegui.md)
+  The same six in both panels. For the Codex residents, in CC GUI: an
+  exclamation mark in the chat input lists them; master
+  ops/src/runbook/ccgui/prompts.json. For the Claude residents, in their own
+  panel: a slash, then Prompt Library; master
+  ops/src/runbook/claudegui/prompts.json.
   Wake check       the first turn after a wake, a move or a compaction
   Identity check   when an identity is in doubt, and after a plugin update
   Packet status    when a packet waits on a resident's station
@@ -418,6 +422,60 @@ board_fits() { [[ -f "$1" ]] && awk 'length($0) > 200 { bad = 1 } END { exit (ba
 count_lines_matching() { printf '%s\n' "$1" | grep -cE -- "$2" || true; }
 line_of() { printf '%s\n' "$1" | grep -nF -- "$2" | head -n 1 | cut -d: -f1; }
 
+# The saved prompts' masters, one per panel (RUNBOOK-05, RUNBOOK-06).
+PROMPT_MASTERS=(
+  "ops/src/runbook/ccgui/prompts.json"
+  "ops/src/runbook/claudegui/prompts.json"
+)
+# One line per prompt of a master: its id, name and content as the file spells
+# them, sorted. Both masters are written one key to a line, id, name, content.
+prompt_fields() { grep -oE '"(id|name|content)": ".*"' "$1" | paste - - - | LC_ALL=C sort; }
+# A stale prompt fails here: both masters hold the same prompts, every path a
+# prompt names exists under the room, and every check-line name it quotes is in
+# myself.py. Prints the first fault and returns 1.
+prompts_fresh() {
+  local root="$1" first="" master="" fields="" path="" name=""
+  for master in "${PROMPT_MASTERS[@]}"; do
+    [[ -f "${root}/${master}" ]] || { echo "absent: ${master}"; return 1; }
+    fields="$(prompt_fields "${root}/${master}" || true)"
+    [[ -n "$fields" ]] || { echo "no prompt in ${master}"; return 1; }
+    if [[ -z "$first" ]]; then
+      first="$fields"
+    elif [[ "$fields" != "$first" ]]; then
+      echo "the masters differ: ${master}"
+      return 1
+    fi
+  done
+  while IFS= read -r path; do
+    [[ -e "${root}/${path}" ]] || { echo "a prompt names a missing path: ${path}"; return 1; }
+  done < <(printf '%s\n' "$first" | grep -oE '(<room>/)?(ops|docs)/[A-Za-z0-9_./-]+' | sed -e 's|^<room>/||' -e 's|[.]*$||' | LC_ALL=C sort -u)
+  while IFS= read -r name; do
+    grep -qF -- "$name" "${root}/ops/lib/scripts/myself.py" || { echo "a prompt quotes a line myself.py does not print: ${name}"; return 1; }
+  done < <(printf '%s\n' "$first" | grep -oE '\\"[a-z][a-z ]+\\"' | sed -e 's|^\\"||' -e 's|\\"$||' | LC_ALL=C sort -u)
+  return 0
+}
+# A fixture room for prompts_fresh: two equal masters of one prompt that names
+# one path and quotes one line, with that path and that line present.
+write_prompt_fixture() {
+  local root="$1" master=""
+  mkdir -p "${root}/ops/lib/scripts"
+  printf 'print("[PASS] caller identity: synthetic")\n' > "${root}/ops/lib/scripts/myself.py"
+  for master in "${PROMPT_MASTERS[@]}"; do
+    mkdir -p "$(dirname "${root}/${master}")"
+    cat > "${root}/${master}" <<'EOF_PROMPT_FIXTURE'
+{
+ "prompts": [
+  {
+   "id": "fixture-1",
+   "name": "Fixture check",
+   "content": "Run python3 -I -B <room>/ops/lib/scripts/myself.py and report its \"caller identity\" line."
+  }
+ ]
+}
+EOF_PROMPT_FIXTURE
+  done
+}
+
 write_fixture_room() {
   local r="$1"
   mkdir -p "$r/docs/ops/specs/scripts" "$r/docs/ops/specs/binaries" "$r/ops/lib/scripts" "$r/tools/test"
@@ -445,7 +503,7 @@ write_fixture_room() {
 run_self_test() {
   local out="" fx="" bare=""
   local passed=0
-  local total=16
+  local total=17
   local w
 
   bold=""; dim=""; green=""; cyan=""; reset=""
@@ -579,6 +637,28 @@ run_self_test() {
   done < <(grep -oE '"name": "[^"]+"' "$prompts" | sed -e 's/^"name": "//' -e 's/"$//')
   expect "prompts.json names at least one prompt" test "$names" -gt 0
   expect "curriculum holds no placeholder" test "$(count_lines_matching "$out" '\[PLACEHOLDER')" = "0"
+  passed=$((passed + 1))
+
+  # 17. The saved prompts are not stale: live room, then a fixture that fails three ways.
+  out="$(prompts_fresh "$ROOM_ROOT" || true)"
+  expect "live prompts are fresh: ${out}" test -z "$out"
+  local pf="${SELFTEST_FIXTURE}/prompts"
+  write_prompt_fixture "$pf"
+  expect "a fresh prompt fixture passes" prompts_fresh "$pf"
+  sed -i 's/Fixture check/Fixture czech/' "${pf}/${PROMPT_MASTERS[1]}"
+  out="$(prompts_fresh "$pf" || true)"
+  expect "unequal masters are reported" contains "$out" "the masters differ"
+  write_prompt_fixture "$pf"
+  mv "${pf}/ops/lib/scripts/myself.py" "${pf}/ops/lib/scripts/moved.py"
+  out="$(prompts_fresh "$pf" || true)"
+  expect "a missing path is reported" contains "$out" "a prompt names a missing path: ops/lib/scripts/myself.py"
+  write_prompt_fixture "$pf"
+  printf 'print("[PASS] caller name: synthetic")\n' > "${pf}/ops/lib/scripts/myself.py"
+  out="$(prompts_fresh "$pf" || true)"
+  expect "a renamed check line is reported" contains "$out" "a prompt quotes a line myself.py does not print: caller identity"
+  rm "${pf}/${PROMPT_MASTERS[1]}"
+  out="$(prompts_fresh "$pf" || true)"
+  expect "an absent master is reported" contains "$out" "absent: ${PROMPT_MASTERS[1]}"
   passed=$((passed + 1))
 
   if [[ "$passed" != "$total" ]]; then
