@@ -14,6 +14,8 @@ Ported legacy tool. Its own docstring opens: "Report token health for Codex roll
    - `--json`: Emit JSON instead of a table.
    - `paths` (positional): Rollout JSONL files. Default: scan host Codex sessions only.
 3. Reads and writes: as the docstring states (867 characters; the first paragraph is quoted above and the rest remains in the script). The port added no read and no write.
+4. Verdicts, as the script holds them, first rule that applies: `no-telemetry` with no context reading; `CRITICAL-window-exhausted` at 90 percent of the window or more; `compact-treadmill` at 8 or more compactions, or at 4 or more with under 0.40 of the messages carried into the newest window; `rotate-soon` at 70 percent or more; otherwise `healthy`. The values are the script's constants and are this ward's to change; the aggregate's contract, `docs/clinic-aggregate-contract.md`, holds the names and their meanings, not the values.
+5. **The suffix.** After the verdict is chosen, the script appends `+compact-residue-dominant` to the verdict word when compaction residue is more than half of a body larger than 100,000,000 bytes. The suffix is a note about the body, not a verdict, and it can follow any of the five words, a critical one included. The rule for every reader of this ward's report: the verdict is the word before the first plus sign, and what follows is a note. `ops/lib/scripts/alerts.py` reads it so (DP-SES-0028); the ward's report format is unchanged by that packet.
 
 ## Anecdotal Anchor
 

@@ -98,7 +98,7 @@ Tests:
 * [ops/specs/tools/test/gauge.md](ops/specs/tools/test/gauge.md): what `tools/test/test_gauge.py` proves, test by test (21).
 * [ops/specs/tools/test/mind.md](ops/specs/tools/test/mind.md): what `tools/test/test_mind.py` proves, by group (47).
 * [ops/specs/tools/test/closeout.md](ops/specs/tools/test/closeout.md): synthetic behavior and non-deployment limits of `tools/test/test_closeout.py`.
-* [ops/specs/tools/test/rounds.md](ops/specs/tools/test/rounds.md): syntax and static-integrity checks in `tools/test/test_rounds.py`.
+* [ops/specs/tools/test/rounds.md](ops/specs/tools/test/rounds.md): static-integrity checks and the rounds lock checks in `tools/test/test_rounds.py` (11).
 * [ops/specs/tools/test/myself.md](ops/specs/tools/test/myself.md): the self-check's suite.
 * [ops/specs/tools/test/notice.md](ops/specs/tools/test/notice.md): the notice's suite.
 * [ops/specs/tools/test/rotate.md](ops/specs/tools/test/rotate.md): the rotate runner's suite, synthetic dry-run phases 0 to 9.
@@ -107,7 +107,7 @@ Tests:
 * [ops/specs/tools/test/role_names.md](ops/specs/tools/test/role_names.md): what `tools/test/test_role_names.py` proves, by group (10).
 
 ## 4. Contracts and Guides (earlier clinic work)
-* [clinic-aggregate-contract.md](clinic-aggregate-contract.md): the public clinic health file (`logs/clinic-aggregate.json`) for consumers outside Sessions. (private: not in the repository; on the host only.)
+* [clinic-aggregate-contract.md](clinic-aggregate-contract.md): the contract of the public clinic health file (`logs/clinic-aggregate.json`) for readers outside Sessions: its nine verdict names, the order of the worst verdict, the six next actions, and the rules for a reader and for the clinic.
 * [resource-state-contract.md](resource-state-contract.md): the Resource Governor state file (`logs/resource-state.json`) written by the status-line collector; gauge's last-resort window source. (private: not in the repository; on the host only.)
 * [session-clinic-integration-review-response.md](session-clinic-integration-review-response.md): the clinic's 2026-07-24 answer to OSAI's integration review request; ownership split and adapter contract. (private: not in the repository; on the host only.)
 * [tray-session-clinic-watchdog-20260724.patch](tray-session-clinic-watchdog-20260724.patch): a 2026-07-24 diff adding clinic status to the Control remote-control tray script; a record, not a document to apply. (private: not in the repository; on the host only.)
