@@ -2,10 +2,10 @@
 """Prepare an isolated Codex session JSONL sandbox without launching Codex.
 
 Lane: session asset management.
-Authority: `Sessions/Plans/session-jsonl-sandbox-load-test.md`.
+Authority: `docs/ops/specs/scripts/sandbox.md` and the operator's approval.
 
 This script is a harness, not a repair tool. It reads source/candidate JSONL
-evidence, writes an isolated test object under ignored `Sessions/Lab/`, and
+evidence, writes an isolated test object under an explicit scratch root, and
 records measurements needed for a later human load test. It does not edit production
 session files, copy auth material, move Dropbox payload, or launch Codex.
 """
@@ -25,8 +25,7 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path(__file__).resolve().parents[4]
-TEMP_ROOT = ROOT / "Sessions" / "Lab" / "Codex-Session-Sandbox"
+ROOT = Path(__file__).resolve().parents[3]
 ROLLOUT_DATE_RE = re.compile(r"rollout-(\d{4})-(\d{2})-(\d{2})T")
 
 
@@ -42,8 +41,7 @@ def parse_args() -> argparse.Namespace:
     mode.add_argument("--prepare", action="store_true", help="Copy the candidate into an isolated sandbox and write receipts.")
     parser.add_argument(
         "--sandbox-root",
-        default=str(TEMP_ROOT),
-        help="Parent directory for sandbox runs. Default: Sessions/Lab/Codex-Session-Sandbox.",
+        help="Required: parent directory for sandbox runs in owned scratch.",
     )
     parser.add_argument(
         "--stamp",
@@ -55,7 +53,10 @@ def parse_args() -> argparse.Namespace:
         default=True,
         help="Required default posture. Accepted for explicitness; auth files are never copied by this script.",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not args.sandbox_root:
+        raise SystemExit("refused: --sandbox-root is required")
+    return args
 
 
 def now_stamp() -> str:
@@ -250,7 +251,7 @@ def build_manifest(layout: dict[str, Any], prepared: bool) -> dict[str, Any]:
     manifest = {
         "generated": dt.datetime.now().isoformat(timespec="seconds"),
         "prepared": prepared,
-        "authority": "Sessions/Plans/session-jsonl-sandbox-load-test.md",
+        "authority": "docs/ops/specs/scripts/sandbox.md",
         "paths": layout,
         "environment": environment_evidence(),
         "source": inspect_jsonl(source),

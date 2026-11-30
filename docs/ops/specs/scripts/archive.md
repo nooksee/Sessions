@@ -8,13 +8,13 @@ Ported legacy tool. Its own docstring opens: "Archive selected Codex session fil
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/archive_codex_session.py` (sha256 `23b31900e8f32d8079e7c48159f6e7ca72cb6c94b04d1724ed1ca5f606cb600e`) was copied to `ops/lib/scripts/archive.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1).
+1. Port history: `Scripts/archive_codex_session.py` (sha256 `23b31900e8f32d8079e7c48159f6e7ca72cb6c94b04d1724ed1ca5f606cb600e`) was copied to `ops/lib/scripts/archive.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1). The tool now anchors at `Path(__file__).resolve().parents[3]`; inventory remains in the room's `logs/`, and no archive destination is assumed.
 2. Command line: `python3 -I -B ops/lib/scripts/archive.py`. Options as the script declares them:
    - `--codex-home`: (no help text in the script)
    - `--session`: Specific session file to archive.
    - `--latest`: Archive the most recently modified session JSONL.
    - `--include-paired-backup`: Also include <session>.backup when present.
-   - `--backup-root`: (no help text in the script)
+   - `--backup-root`: Required; the approved archive or custody directory. Missing it refuses on one line before source selection.
    - `--inventory-dir`: (no help text in the script)
    - `--label`: (no help text in the script)
    - `--apply`: Copy selected session files.

@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path(__file__).resolve().parents[4]
-EVIDENCE = ROOT / "Sessions" / "logs"
+ROOT = Path(__file__).resolve().parents[3]
+EVIDENCE = ROOT / "logs"
 
 
 def parse_args() -> argparse.Namespace:
@@ -30,7 +30,7 @@ def parse_args() -> argparse.Namespace:
         help="Observed maximum API input item count. Default: 16384.",
     )
     parser.add_argument("--stamp", help="Stable evidence stamp. Default: local timestamp.")
-    parser.add_argument("--write-evidence", action="store_true", help="Write evidence files under Sessions/logs.")
+    parser.add_argument("--write-evidence", action="store_true", help="Write evidence files under the room's logs/.")
     return parser.parse_args()
 
 

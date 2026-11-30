@@ -8,12 +8,12 @@ Ported legacy tool. Its own docstring opens: "Validate copied Codex JSONL candid
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/validate_codex_session_loader_limits.py` (sha256 `5b4a20d9fca1e3e154081ae5bd962a557aaefa4f3d435c5434c0715f07249faf`) was copied to `ops/lib/scripts/limits.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1).
+1. Port history: `Scripts/validate_codex_session_loader_limits.py` (sha256 `5b4a20d9fca1e3e154081ae5bd962a557aaefa4f3d435c5434c0715f07249faf`) was copied to `ops/lib/scripts/limits.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1). The tool now anchors at `Path(__file__).resolve().parents[3]` and writes requested evidence under the room's `logs/`.
 2. Command line: `python3 -I -B ops/lib/scripts/limits.py`. Options as the script declares them:
    - `--session`: JSONL session candidate to validate.
    - `--max-input-items`: Observed maximum API input item count. Default: 16384.
    - `--stamp`: Stable evidence stamp. Default: local timestamp.
-   - `--write-evidence`: Write evidence files under Sessions/Evidence.
+   - `--write-evidence`: Write evidence files under the room's `logs/`.
 3. Reads and writes: as the docstring states (228 characters; the first paragraph is quoted above and the rest remains in the script). The port added no read and no write.
 
 ## Anecdotal Anchor

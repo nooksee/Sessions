@@ -2,10 +2,10 @@
 """Build a local VM load-test chamber for a prepared Codex session sandbox.
 
 Lane: session asset management.
-Authority: `Sessions/Plans/session-jsonl-sandbox-load-test.md`.
+Authority: `docs/ops/specs/scripts/chamber.md` and the operator's approval.
 
-This script creates a QEMU-oriented test directory under ignored
-`Sessions/Lab/`. It copies only an already prepared sandbox `codex-home`,
+This script creates a QEMU-oriented test directory under an explicit
+scratch root. It copies only an already prepared sandbox `codex-home`,
 creates a sparse qcow2 disk when requested, writes manual launch and guest
 verification scripts, and records a manifest. It does not edit production
 session files, copy auth material, promote JSONL candidates, or launch Codex.
@@ -26,8 +26,7 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path(__file__).resolve().parents[4]
-DEFAULT_OUTPUT_ROOT = ROOT / "Sessions" / "Lab" / "VM-Load-Test"
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def parse_args() -> argparse.Namespace:
@@ -35,7 +34,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--sandbox-run",
         required=True,
-        help="Prepared Sessions/Lab/Codex-Session-Sandbox/<run> directory.",
+        help="Prepared Codex session sandbox run directory.",
     )
     parser.add_argument(
         "--stamp",
@@ -43,8 +42,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--output-root",
-        default=str(DEFAULT_OUTPUT_ROOT),
-        help="Parent output directory. Default: Sessions/Lab/VM-Load-Test.",
+        help="Required: parent directory for chamber output in owned scratch.",
     )
     parser.add_argument(
         "--disk-size",
@@ -62,6 +60,8 @@ def parse_args() -> argparse.Namespace:
         help="Create VM load-test chamber files. Does not launch the VM.",
     )
     args = parser.parse_args()
+    if not args.output_root:
+        raise SystemExit("refused: --output-root is required")
     if not args.dry_run and not args.prepare:
         raise SystemExit("Choose --dry-run or --prepare.")
     return args
@@ -266,7 +266,7 @@ def build_manifest(
     return {
         "generated": dt.datetime.now().isoformat(timespec="seconds"),
         "prepared": prepared,
-        "authority": "Sessions/Plans/session-jsonl-sandbox-load-test.md",
+        "authority": "docs/ops/specs/scripts/chamber.md",
         "output_dir": str(output_dir),
         "sandbox_run": str(sandbox_run),
         "codex_home_source": str(codex_home_source),

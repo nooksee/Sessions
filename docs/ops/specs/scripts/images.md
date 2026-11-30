@@ -8,13 +8,13 @@ Ported legacy tool. Its own docstring opens: "Build an analysis-only Codex JSONL
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/externalize_codex_image_payloads.py` (sha256 `9f3ea5175ac71b41563589efb6feeaab3ef58396e59f28f4eab828cef053e915`) was copied to `ops/lib/scripts/images.py` on 2026-11-01 with 2 edit(s): parents[2] -> parents[4] (1); "Sessions/Scripts/externalize_codex_image_payloads.py" -> "Sessions/ops/lib/scripts/images.py" (1).
+1. Port history: `Scripts/externalize_codex_image_payloads.py` (sha256 `9f3ea5175ac71b41563589efb6feeaab3ef58396e59f28f4eab828cef053e915`) was copied to `ops/lib/scripts/images.py` on 2026-11-01 with 2 edit(s): parents[2] -> parents[4] (1); "Sessions/Scripts/externalize_codex_image_payloads.py" -> "Sessions/ops/lib/scripts/images.py" (1). The tool now anchors at `Path(__file__).resolve().parents[3]`, with evidence in the room's `logs/` and no default derivative path.
 2. Command line: `python3 -I -B ops/lib/scripts/images.py`. Options as the script declares them:
    - `--source`: Source JSONL to read. This must be a copied or lab source.
-   - `--destination`: Destination derivative JSONL. Default: lab path under Sessions/Lab.
+   - `--destination`: Required; derivative JSONL in a new owned directory under the room's `var/tmp/`. Missing it refuses on one line before reading the copied input.
    - `--stamp`: Stable stamp for repeatable output. Default: local timestamp.
    - `--max-image-bytes`: Oldest image bytes to externalize. Default: 250 MiB.
-   - `--write-external-images`: Write decoded/opaque image payloads under the lab artifact directory.
+   - `--write-external-images`: Write decoded or opaque image payloads in `externalized-images/` beside the explicit destination.
    - `--dry-run`: Measure only; do not write destination JSONL.
 3. Reads and writes: as the docstring states (273 characters; the first paragraph is quoted above and the rest remains in the script). The port added no read and no write.
 

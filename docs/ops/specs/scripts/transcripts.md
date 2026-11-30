@@ -8,17 +8,17 @@ Ported legacy tool. Its own docstring opens: "Condense old Codex tool transcript
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/condense_codex_tool_transcripts.py` (sha256 `760d6e2b00e37c02a79c6577bed029491e56751dc5bf2dc07858bcd2b114bcf6`) was copied to `ops/lib/scripts/transcripts.py` on 2026-11-01 with 2 edit(s): parents[2] -> parents[4] (1); "Sessions/Scripts/condense_codex_tool_transcripts.py" -> "Sessions/ops/lib/scripts/transcripts.py" (1).
+1. Port history: `Scripts/condense_codex_tool_transcripts.py` (sha256 `760d6e2b00e37c02a79c6577bed029491e56751dc5bf2dc07858bcd2b114bcf6`) was copied to `ops/lib/scripts/transcripts.py` on 2026-11-01 with 2 edit(s): parents[2] -> parents[4] (1); "Sessions/Scripts/condense_codex_tool_transcripts.py" -> "Sessions/ops/lib/scripts/transcripts.py" (1). The tool now anchors at `Path(__file__).resolve().parents[3]`; copied inputs stay in the room and evidence stays in its `logs/`.
 2. Command line: `python3 -I -B ops/lib/scripts/transcripts.py`. Options as the script declares them:
    - `--source`: Copied JSONL candidate to read.
-   - `--destination`: Destination derivative JSONL. Default: lab path under Sessions/Lab.
+   - `--destination`: Required; derivative JSONL under the room's owned `var/tmp/` scratch. Missing it refuses on one line before reading the copied input.
    - `--stamp`: Stable stamp for repeatable output. Default: local timestamp.
    - `--target-response-items`: Practical response-item target for the derivative. Default: 14000.
    - `--protect-last-response-items`: Preserve the latest N response items exactly. Default: 6000.
    - `--receipt-group-size`: Maximum removed response items represented by one receipt row. Default: 500.
    - `--allow-reasoning-fallback`: If paired function calls are insufficient, allow old reasoning rows to be condensed.
    - `--dry-run`: Measure only; do not write the derivative.
-   - `--write-evidence`: Write evidence under Sessions/Evidence.
+   - `--write-evidence`: Write evidence under the room's `logs/`.
 3. Reads and writes: as the docstring states (288 characters; the first paragraph is quoted above and the rest remains in the script). The port added no read and no write.
 
 ## Anecdotal Anchor

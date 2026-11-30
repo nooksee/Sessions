@@ -19,9 +19,8 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path(__file__).resolve().parents[4]
-LAB = ROOT / "Sessions" / "Lab" / "Image-Externalization"
-EVIDENCE = ROOT / "Sessions" / "logs"
+ROOT = Path(__file__).resolve().parents[3]
+EVIDENCE = ROOT / "logs"
 
 
 IMAGE_KEYS = ("image_url", "data", "b64_json", "base64", "bytes")
@@ -30,7 +29,7 @@ IMAGE_KEYS = ("image_url", "data", "b64_json", "base64", "bytes")
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, help="Source JSONL to read. This must be a copied or lab source.")
-    parser.add_argument("--destination", help="Destination derivative JSONL. Default: lab path under Sessions/Lab.")
+    parser.add_argument("--destination", help="Required: derivative JSONL in a new owned directory under var/tmp/.")
     parser.add_argument("--stamp", help="Stable stamp for repeatable output. Default: local timestamp.")
     parser.add_argument(
         "--max-image-bytes",
@@ -41,10 +40,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--write-external-images",
         action="store_true",
-        help="Write decoded/opaque image payloads under the lab artifact directory.",
+        help="Write decoded or opaque image payloads beside the explicit destination.",
     )
     parser.add_argument("--dry-run", action="store_true", help="Measure only; do not write destination JSONL.")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not args.destination:
+        raise SystemExit("refused: --destination is required")
+    return args
 
 
 def now_stamp() -> str:
@@ -187,7 +189,7 @@ def placeholder(
 ) -> dict[str, Any]:
     return {
         "type": "input_image",
-        "externalized_by": "Sessions/ops/lib/scripts/images.py",
+        "externalized_by": "ops/lib/scripts/images.py",
         "externalized": True,
         "source_line": source_line,
         "history_index": history_index,
@@ -245,8 +247,10 @@ def externalize(args: argparse.Namespace) -> dict[str, Any]:
         raise SystemExit(f"Source not found: {source}")
 
     stamp = args.stamp or now_stamp()
-    run_root = LAB / stamp
-    destination = Path(args.destination).expanduser().resolve() if args.destination else run_root / source.name
+    destination = Path(args.destination).expanduser().resolve()
+    if ROOT / "var/tmp" not in destination.parents:
+        raise SystemExit("Refusing destination outside the room's var/tmp/ scratch lane.")
+    run_root = destination.parent
     artifacts_dir = run_root / "externalized-images"
     evidence_prefix = EVIDENCE / f"codex-session-image-externalization-{stamp}"
 
@@ -256,8 +260,6 @@ def externalize(args: argparse.Namespace) -> dict[str, Any]:
         destination.parent.mkdir(parents=True, exist_ok=False)
         if args.write_external_images:
             artifacts_dir.mkdir(parents=True, exist_ok=False)
-        else:
-            run_root.mkdir(parents=True, exist_ok=False)
 
     source_start = source.stat()
     counts: dict[str, Any] = {

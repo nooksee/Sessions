@@ -8,7 +8,7 @@ Ported legacy tool. Its own docstring opens: "Gate copied Codex JSONL candidates
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/analyze_codex_compact_context_pressure.py` (sha256 `b03492b3f274c7b94d0c7cfaced605aede90cfba26c9c2cad8794e67cf4039be`) was copied to `ops/lib/scripts/pressure.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1).
+1. Port history: `Scripts/analyze_codex_compact_context_pressure.py` (sha256 `b03492b3f274c7b94d0c7cfaced605aede90cfba26c9c2cad8794e67cf4039be`) was copied to `ops/lib/scripts/pressure.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1). The tool now anchors at `Path(__file__).resolve().parents[3]` and writes requested evidence under the room's `logs/`.
 2. Command line: `python3 -I -B ops/lib/scripts/pressure.py`. Options as the script declares them:
    - `--session`: Copied JSONL candidate to inspect.
    - `--max-response-items`: (no help text in the script)

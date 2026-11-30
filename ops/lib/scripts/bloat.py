@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path(__file__).resolve().parents[4]
-INVENTORY = ROOT / "Sessions" / "logs"
+ROOT = Path(__file__).resolve().parents[3]
+INVENTORY = ROOT / "logs"
 BLOAT_PATTERNS = (
     "progress",
     "replacement_history",

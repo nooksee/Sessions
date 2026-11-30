@@ -18,9 +18,8 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path(__file__).resolve().parents[4]
-BACKUP_ROOT = ROOT / "Sessions" / "Archived"
-INVENTORY = ROOT / "Sessions" / "logs"
+ROOT = Path(__file__).resolve().parents[3]
+INVENTORY = ROOT / "logs"
 
 
 def parse_args() -> argparse.Namespace:
@@ -29,11 +28,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--session", action="append", default=[], help="Specific session file to archive.")
     parser.add_argument("--latest", action="store_true", help="Archive the most recently modified session JSONL.")
     parser.add_argument("--include-paired-backup", action="store_true", help="Also include <session>.backup when present.")
-    parser.add_argument("--backup-root", default=str(BACKUP_ROOT))
+    parser.add_argument("--backup-root", help="Required: approved archive or custody directory.")
     parser.add_argument("--inventory-dir", default=str(INVENTORY))
     parser.add_argument("--label", default="codex-session-archive")
     parser.add_argument("--apply", action="store_true", help="Copy selected session files.")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not args.backup_root:
+        raise SystemExit("refused: --backup-root is required")
+    return args
 
 
 def sha256_file(path: Path) -> str:
