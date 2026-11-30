@@ -431,8 +431,10 @@ PROMPT_MASTERS=(
 # them, sorted. Both masters are written one key to a line, id, name, content.
 prompt_fields() { grep -oE '"(id|name|content)": ".*"' "$1" | paste - - - | LC_ALL=C sort; }
 # A stale prompt fails here: both masters hold the same prompts, every path a
-# prompt names exists under the room, and every check-line name it quotes is in
-# myself.py. Prints the first fault and returns 1.
+# prompt names exists under the room, and every check-line name it quotes stands
+# in myself.py as the script holds it: a whole quoted name, or the name before a
+# colon. A one-word name is then not met by the word standing elsewhere in the
+# file. Prints the first fault and returns 1.
 prompts_fresh() {
   local root="$1" first="" master="" fields="" path="" name=""
   for master in "${PROMPT_MASTERS[@]}"; do
@@ -450,7 +452,7 @@ prompts_fresh() {
     [[ -e "${root}/${path}" ]] || { echo "a prompt names a missing path: ${path}"; return 1; }
   done < <(printf '%s\n' "$first" | grep -oE '(<room>/)?(ops|docs)/[A-Za-z0-9_./-]+' | sed -e 's|^<room>/||' -e 's|[.]*$||' | LC_ALL=C sort -u)
   while IFS= read -r name; do
-    grep -qF -- "$name" "${root}/ops/lib/scripts/myself.py" || { echo "a prompt quotes a line myself.py does not print: ${name}"; return 1; }
+    grep -qE -- "(^|[^a-z])${name}(\"|: )" "${root}/ops/lib/scripts/myself.py" || { echo "a prompt quotes a line myself.py does not print: ${name}"; return 1; }
   done < <(printf '%s\n' "$first" | grep -oE '\\"[a-z][a-z ]+\\"' | sed -e 's|^\\"||' -e 's|\\"$||' | LC_ALL=C sort -u)
   return 0
 }
@@ -639,7 +641,7 @@ run_self_test() {
   expect "curriculum holds no placeholder" test "$(count_lines_matching "$out" '\[PLACEHOLDER')" = "0"
   passed=$((passed + 1))
 
-  # 17. The saved prompts are not stale: live room, then a fixture that fails three ways.
+  # 17. The saved prompts are not stale: the live room, then a fixture that passes and fails.
   out="$(prompts_fresh "$ROOM_ROOT" || true)"
   expect "live prompts are fresh: ${out}" test -z "$out"
   local pf="${SELFTEST_FIXTURE}/prompts"
@@ -656,6 +658,13 @@ run_self_test() {
   printf 'print("[PASS] caller name: synthetic")\n' > "${pf}/ops/lib/scripts/myself.py"
   out="$(prompts_fresh "$pf" || true)"
   expect "a renamed check line is reported" contains "$out" "a prompt quotes a line myself.py does not print: caller identity"
+  write_prompt_fixture "$pf"
+  sed -i 's/\\"caller identity\\"/\\"result\\"/' "${pf}/${PROMPT_MASTERS[0]}" "${pf}/${PROMPT_MASTERS[1]}"
+  printf 'print("result: PASS")\n' > "${pf}/ops/lib/scripts/myself.py"
+  expect "a one-word quoted name passes where the script prints it" prompts_fresh "$pf"
+  printf '# the result of the run\nprint("outcome: PASS")\n' > "${pf}/ops/lib/scripts/myself.py"
+  out="$(prompts_fresh "$pf" || true)"
+  expect "a renamed one-word line is reported though its word stays in the file" contains "$out" "a prompt quotes a line myself.py does not print: result"
   rm "${pf}/${PROMPT_MASTERS[1]}"
   out="$(prompts_fresh "$pf" || true)"
   expect "an absent master is reported" contains "$out" "absent: ${PROMPT_MASTERS[1]}"

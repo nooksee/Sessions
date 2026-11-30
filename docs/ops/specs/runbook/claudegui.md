@@ -4,7 +4,7 @@ Registry entry: `docs/ops/registry/runbook.md` (`RUNBOOK-06`). Written 2026-11-3
 
 ## 1. What this page is
 
-The Claude panel is the operator's surface for the Claude residents: a JetBrains plugin whose program and settings folder carry the name `claude-code-gui`, measured at version 0.39.0 by the path of its backend. The CC GUI page (`RUNBOOK-05`) calls the same surface Swttch. It is a different program from CC GUI, the Codex residents' surface, and nothing on this page is carried over from that one.
+The Claude panel is Swttch, the operator's surface for the Claude residents: a JetBrains plugin whose folder and program file carry the name `swttch`, whose own name reads Claude Code with GUI, and whose id and settings folder carry the name `claude-code-gui`; measured at version 0.39.0 by the plugin's own record and by the path of its backend. The CC GUI page (`RUNBOOK-05`) names the same surface Swttch. It is a different program from CC GUI, the Codex residents' surface, and nothing on this page is carried over from that one.
 
 The program's settings are host software and stay off the repository; they live in the user's `~/.claude-code-gui/` folder. This page is an adapter between that program and the room, as `RUNBOOK-05` is for CC GUI: when the program changes, this page and its working part change, and the residents do not.
 
@@ -63,7 +63,7 @@ A saved prompt names tools and quotes their output, so it can fall behind the ro
 | What changes | What goes stale | What catches it |
 | --- | --- | --- |
 | A tool a prompt names is moved or renamed in the room | the prompt's command | the help tool's self-test: every path a prompt names exists |
-| A check line of `myself.py` is renamed | the prompt's quoted line name | the self-test: every quoted line name is found in `myself.py` |
+| A check line of `myself.py` is renamed | the prompt's quoted line name | the self-test: every quoted line name stands in `myself.py` as the script holds it, a whole quoted name or the name before a colon |
 | One master is changed and not the other | one panel's prompts | the self-test: both masters hold the same ids, names and words |
 | The room moves to another path | every live prompt in both panels, at once: each names the room's path | nothing automatic. It is a step of the move: the masters hold `<room>`, so each store is written again from its master with the new path, by this page's section 4 and `RUNBOOK-05`'s direct route |
 | A seat named in a prompt is retitled | the prompts that name the seat | nothing automatic: the registry's titles are not tracked. It is checked at a retitle |

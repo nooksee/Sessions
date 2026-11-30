@@ -3,8 +3,9 @@ version: 1
 instructions: >
   Fill every field before delivery. Use "none" for an empty field. Scope is
   exact paths or surfaces; authority quotes the decision actually given.
-  Delivery occurs only when the operator pastes this packet into the resident's own
-  conversation.
+  Delivery occurs only when this packet reaches the resident's own conversation:
+  by the operator's paste, a session message or a queued message. The
+  resident's reply or record acknowledges it.
 fields:
   to: "Role (Person) and registry key"
   from: "Packet author; identify relayed words as relayed"

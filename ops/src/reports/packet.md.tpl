@@ -1,7 +1,7 @@
 ---
 template_type: report
 template_id: packet
-template_version: 3
+template_version: 4
 source: docs/ops/specs/runbook/agent-input.md
 requires_slots:
   - TO
@@ -54,4 +54,4 @@ Filing mechanics (PoT 1.1.1 to 1.1.4, 1.1.13): incoming data uses `storage/intak
 Post to: {{POST_TO}}
 The report contains: files written with sizes, what is real and what is placeholder, tests run, deviations counted, and the release of the writer claim.
 
-This packet carries the decision named under Authority and creates none. It is delivered only when it is pasted into the recipient's own chat. Form: `ops/src/reports/packet.md.tpl` (spec `docs/ops/specs/runbook/agent-input.md`).
+This packet carries the decision named under Authority and creates none. It is delivered only when it reaches the recipient's own chat, by the operator's paste, a session message or a queued message, and it is acknowledged by the recipient's reply or record. Form: `ops/src/reports/packet.md.tpl` (spec `docs/ops/specs/runbook/agent-input.md`).
