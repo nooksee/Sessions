@@ -173,8 +173,8 @@ class PopupTests(NamingTests):
         self.assertFalse(a["critical"])
 
 
-class WorseningTests(unittest.TestCase):
-    """A thread that becomes healthy has not worsened (2026-10-19, 13:15)."""
+class DiffRoom(unittest.TestCase):
+    """An invented room for one Codex patient: its state, its aggregate and one run of the diff. No tests."""
 
     def setUp(self):
         self._tmp = scratch_room()
@@ -209,6 +209,10 @@ class WorseningTests(unittest.TestCase):
             sys.argv = argv
         return out.getvalue()
 
+
+class WorseningTests(DiffRoom):
+    """A thread that becomes healthy has not worsened (2026-10-19, 13:15)."""
+
     def test_no_telemetry_to_healthy_is_not_worse(self):
         out = self.run_diff("no-telemetry", "healthy")
         self.assertNotIn("WORSE", out)
@@ -217,6 +221,80 @@ class WorseningTests(unittest.TestCase):
     def test_no_telemetry_to_flagged_is_still_worse(self):
         out = self.run_diff("no-telemetry", "rotate-soon")
         self.assertIn("WORSE", out)
+
+
+NINE = {"healthy", "no-telemetry", "rotate-soon", "treat-images", "compact-treadmill", "capacity-unknown",
+        "CRITICAL", "CRITICAL-window-exhausted", "CRITICAL-compact-treadmill"}
+
+
+class ContractTests(DiffRoom):
+    """What the aggregate's contract promises a reader (DP-SES-0028): nine names, and no suffixed word."""
+
+    SUFFIX = "compact-residue-dominant"
+
+    def aggregate(self) -> dict:
+        return json.loads(diff.AGGREGATE_FILE.read_bytes())
+
+    def test_all_nine_names_are_present_when_no_patient_is_unknown(self):
+        self.run_diff("healthy", "healthy")
+        counts = self.aggregate()["counts"]
+        self.assertEqual(set(counts), NINE)
+        self.assertEqual(counts["capacity-unknown"], 0)
+        self.assertEqual(counts["healthy"], 1)
+        for value in counts.values():
+            self.assertIs(type(value), int)
+
+    def test_the_verdict_is_the_word_before_the_plus_sign(self):
+        self.assertEqual(diff.split_verdict("healthy"), ("healthy", ""))
+        self.assertEqual(diff.split_verdict("rotate-soon+" + self.SUFFIX), ("rotate-soon", self.SUFFIX))
+        self.assertEqual(diff.split_verdict("CRITICAL+a+b"), ("CRITICAL", "a+b"))
+
+    def test_a_suffixed_critical_codex_word_is_counted_and_alerted_as_critical(self):
+        word = "CRITICAL-window-exhausted"
+        out = self.run_diff("healthy", f"{word}+{self.SUFFIX}")
+        pid = f"codex:{self.name}"
+        self.assertIn(f"  WORSE: {pid} healthy -> {word}\n", out)
+        self.assertIn("SHOULD_ALERT=1 ANY_CRITICAL=1", out)
+        self.assertIn("chronic_flagged=1 new=0 worsened=1", out)
+        self.assertIn(f"  NOTE: {pid} {word} +{self.SUFFIX}\n", out)
+        aggregate = self.aggregate()
+        self.assertEqual(set(aggregate["counts"]), NINE)
+        self.assertEqual(aggregate["counts"][word], 1)
+        self.assertEqual(aggregate["counts"]["healthy"], 0)
+        self.assertEqual(aggregate["worst_verdict"], word)
+        self.assertEqual(aggregate["next_action"], "rotate critical session(s) now")
+        self.assertEqual([name for name in aggregate["counts"] if "+" in name], [])
+        self.assertNotIn("+", aggregate["worst_verdict"] + aggregate["next_action"])
+        self.assertEqual(set(aggregate), {"schema_version", "generated_at", "counts", "worst_verdict", "next_action"})
+        self.assertEqual(json.loads(diff.STATE_FILE.read_bytes()), {pid: word})
+
+    def test_a_suffixed_attention_word_keeps_its_own_tier(self):
+        out = self.run_diff("healthy", f"rotate-soon+{self.SUFFIX}")
+        self.assertIn("WORSE", out)
+        self.assertIn("ANY_CRITICAL=0", out)
+        aggregate = self.aggregate()
+        self.assertEqual((aggregate["worst_verdict"], aggregate["counts"]["rotate-soon"]), ("rotate-soon", 1))
+        self.assertEqual(aggregate["next_action"], "rotate 1 session(s) soon")
+        self.assertEqual(set(aggregate["counts"]), NINE)
+
+    def test_a_suffixed_healthy_word_is_healthy_and_raises_nothing(self):
+        out = self.run_diff("healthy", f"healthy+{self.SUFFIX}")
+        self.assertIn("chronic_flagged=0 new=0 worsened=0", out)
+        self.assertIn("SHOULD_ALERT=0 ANY_CRITICAL=0", out)
+        self.assertIn(f"NOTE: codex:{self.name} healthy +{self.SUFFIX}", out)
+        aggregate = self.aggregate()
+        self.assertEqual((aggregate["worst_verdict"], aggregate["counts"]["healthy"]), ("healthy", 1))
+
+    def test_a_word_without_a_suffix_leaves_no_note(self):
+        self.assertNotIn("NOTE:", self.run_diff("healthy", "rotate-soon"))
+
+    def test_a_suffixed_claude_word_is_refused_as_a_malformed_row(self):
+        # The Claude ward appends nothing. Its row is matched by the vocabulary, so a suffixed word there is
+        # an unknown row and stops the round, loudly, before any state is written.
+        with self.assertRaisesRegex(ValueError, "malformed Claude ward row 1"):
+            diff.parse_claude(f"  12MB 1 0.0 0 0/0 - 10.0% healthy+{self.SUFFIX} invented / tag\n", strict=True)
+        self.assertEqual(diff.parse_claude("  12MB 1 0.0 0 0/0 - 10.0% healthy invented / tag\n", strict=True),
+                         {"claude:invented / tag": "healthy"})
 
 
 class WrapperPopupTests(unittest.TestCase):

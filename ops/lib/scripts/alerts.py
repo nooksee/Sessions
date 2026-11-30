@@ -17,7 +17,7 @@ must never retain a patient identifier, path, or title. `clinic-alert-state.json
 is this script's own internal working state (it does contain per-patient
 identifiers as dict keys) and is not a stable public contract — external
 consumers should read the aggregate instead. See
-`Sessions/docs/clinic-aggregate-contract.md` for the schema.
+`docs/clinic-aggregate-contract.md` for the schema.
 
 Since 2026-11-05 it also writes a PRIVATE active panel, clinic-panel.json at
 mode 0600 beside the alert state: one row per registered resident, keyed by
@@ -96,8 +96,21 @@ CLAUDE_ROW = re.compile(
 )
 
 
-def parse_codex(text: str) -> dict[str, str]:
-    out = {}
+def split_verdict(word: str) -> tuple[str, str]:
+    """A ward's verdict word, and whatever follows its first plus sign.
+
+    The Codex ward appends a note to its verdict word after a plus sign, such
+    as `+compact-residue-dominant`. The verdict is the word before the plus
+    sign. Read whole, a suffixed word is outside the vocabulary: until
+    DP-SES-0028 such a patient raised no alert, was not counted under its
+    verdict, and put a count key with a plus sign into the public aggregate,
+    so a suffixed critical word did not read as critical anywhere.
+    """
+    verdict, _, suffix = word.partition("+")
+    return verdict, suffix
+
+
+def _codex_rows(text: str):
     pending_name = None
     for line in text.splitlines():
         m = CODEX_ROW.match(line)
@@ -106,9 +119,17 @@ def parse_codex(text: str) -> dict[str, str]:
             continue
         m = CODEX_VERDICT.match(line)
         if m and pending_name:
-            out[f"codex:{pending_name}"] = m.group(1)
+            yield f"codex:{pending_name}", split_verdict(m.group(1))
             pending_name = None
-    return out
+
+
+def parse_codex(text: str) -> dict[str, str]:
+    return {pid: verdict for pid, (verdict, _) in _codex_rows(text)}
+
+
+def codex_notes(text: str) -> dict[str, str]:
+    """Each Codex patient whose verdict word carried a suffix, with that suffix."""
+    return {pid: suffix for pid, (_, suffix) in _codex_rows(text) if suffix}
 
 
 def parse_claude(text: str, *, strict: bool = False) -> dict[str, str]:
@@ -573,8 +594,12 @@ def main() -> int:
 
     # Public, identifier-free aggregate — see AGGREGATE_SCHEMA_VERSION and the
     # contract doc. Counts only; never a session id, path, room name, or title.
+    # All nine names of the contract are always present. capacity-unknown was
+    # counted only when above 0 until DP-SES-0028, so a reader could not tell
+    # none unknown from a clinic that did not know the name.
     counts = {"healthy": 0, "no-telemetry": 0, "rotate-soon": 0,
               "treat-images": 0, "compact-treadmill": 0,
+              "capacity-unknown": 0,
               "CRITICAL": 0, "CRITICAL-window-exhausted": 0,
               "CRITICAL-compact-treadmill": 0}
     for v in current.values():
@@ -610,7 +635,7 @@ def main() -> int:
         )
     elif counts["treat-images"]:
         next_action = f"treat images on {counts['treat-images']} session(s)"
-    elif counts.get("capacity-unknown"):
+    elif counts["capacity-unknown"]:
         next_action = "check context usage for session(s) with unknown fullness"
     else:
         next_action = "none"
@@ -630,6 +655,11 @@ def main() -> int:
         alert_lines.append(f"WORSE: {pid} {pv} -> {cv}")
     for pid, pv in resolved:
         alert_lines.append(f"RESOLVED: {pid} {pv} -> healthy")
+    # The suffix a ward put after its verdict word stays in the log as a note.
+    # It enters neither the state nor the aggregate, and no reader of this
+    # output matches a NOTE line.
+    for pid, suffix in sorted(codex_notes(codex_text).items()):
+        alert_lines.append(f"NOTE: {pid} {current[pid]} +{suffix}")
 
     chronic = sum(
         1

@@ -9,6 +9,12 @@
 # alerted once and then goes quiet — it does not re-notify every 15 minutes.
 #
 # Read-only against session files. Run by hand; scheduling is separate.
+#
+# One round at a time. A round takes the room's rounds lock before it reads a
+# ward or writes a file, and waits for a round already under way: a hand run
+# beside a timer run would otherwise race on the raw ward reports and on the
+# alert state. A lock still held at the bound is a stuck round, which is a
+# mechanism failure: exit 1, one log line, and nothing else written.
 set -u
 
 # The room is resolved from this file's own place, as gauge.py does:
@@ -16,9 +22,15 @@ set -u
 SCRIPTS="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 EVID="$(cd "$SCRIPTS/../../.." && pwd)/logs"
 PY="/usr/bin/python3"
-STAMP="$(date '+%Y-%m-%d %H:%M:%S %Z')"
 REPORT="$EVID/clinic-rounds-latest.txt"
 LOG="$EVID/clinic-rounds.log"
+LOCK="$EVID/clinic-rounds.lock"
+LOCK_NAME="logs/clinic-rounds.lock"
+# Seconds to wait for a round already under way. One round over every session
+# file on the host took 7.0 seconds when measured on 2026-11-29; the bound is
+# far above that. Tests shorten it; anything but digits falls back to it.
+LOCK_WAIT="${SESSION_ROUNDS_LOCK_WAIT:-120}"
+case "$LOCK_WAIT" in ''|*[!0-9]*) LOCK_WAIT=120 ;; esac
 CODEX_TXT="$EVID/.clinic-codex-raw.txt"
 CLAUDE_TXT="$EVID/.clinic-claude-raw.txt"
 
@@ -30,10 +42,32 @@ CLAUDE_TXT="$EVID/.clinic-claude-raw.txt"
 # gets deleted.
 notify() {
   [ "${SESSION_ROUNDS_NOTIFY:-1}" = "0" ] && return 0
-  notify-send "$@" 2>/dev/null || true
+  # The notifier does not inherit the lock: nothing it leaves behind may hold it.
+  notify-send "$@" 2>/dev/null 9>&- || true
 }
 
 mkdir -p "$EVID"
+
+# The lock, before any ward is read and before any file of the round is
+# written. flock exits 1 when the wait ran out; any other failure means the
+# lock could not be asked for at all. Both are mechanism failures.
+LOCK_STATUS=0
+if { exec 9>>"$LOCK"; } 2>/dev/null; then
+  flock -w "$LOCK_WAIT" 9 2>/dev/null || LOCK_STATUS=$?
+else
+  LOCK_STATUS=127
+fi
+if [ "$LOCK_STATUS" -ne 0 ]; then
+  if [ "$LOCK_STATUS" -eq 1 ]; then
+    FAULT="the lock $LOCK_NAME was still held after $LOCK_WAIT s; a round is stuck"
+  else
+    FAULT="the lock $LOCK_NAME could not be taken (status $LOCK_STATUS)"
+  fi
+  echo "$(date '+%Y-%m-%d %H:%M:%S %Z') | clinic rounds: $FAULT; this round did not run" >> "$LOG"
+  exit 1
+fi
+# The round's time is read once the lock is held, not while it waited.
+STAMP="$(date '+%Y-%m-%d %H:%M:%S %Z')"
 
 CODEX_STATUS=0
 CLAUDE_STATUS=0
