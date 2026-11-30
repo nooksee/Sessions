@@ -1,7 +1,7 @@
 {
  "format": "claude-code-prompts-export-v1",
  "exportTime": "2026-11-24 17:45:22",
- "promptCount": 5,
+ "promptCount": 6,
  "provider": "codex",
  "prompts": [
   {
@@ -38,6 +38,13 @@
    "content": "Prepare for compaction, carried by the operator. Your context is about to be compacted, so do this now and nothing else. 1. Stop at a clean point; start nothing new. 2. Update your own handoff in your room's handoff home, by your room's rules: work in flight, open promises, owners, and the first steps to take after the compaction. Say in that entry that the operator chose compaction. Keep it short. 3. Report the \"context pressure\" line of python3 -I -B <room>/ops/lib/scripts/myself.py. 4. Tell the operator you are ready for compaction, then stop.",
    "provider": "codex",
    "createdAt": 1795559382554
+  },
+  {
+   "id": "4f7102fa-36a3-4398-985b-190d81829441",
+   "name": "Comeback",
+   "content": "COMEBACK AFTER AN EDITOR RESTART. From the Session Continuity Manager (session-doctor), carried by the operator. For any resident, Claude or Codex, in any room. Do the six steps in order and report each in one or two lines. 1. Who you are. Write nothing yet. Run python3 -I -B <room>/ops/lib/scripts/myself.py and report its \"caller identity\", \"identity registry\" and \"context pressure\" lines, every other line that does not read PASS, and its \"result\" line. If \"caller identity\" or \"identity registry\" is not PASS, stop here and say so. Known, and not a reason to stop when those two lines are PASS: \"body identity\" UNDETERMINED with identity_rows_seen=0; a \"body metrics\" parse_errors finding or a \"timestamp cluster\" finding that you have reported before. 2. Where you are. If your shell is not in your room's root folder, go back to it and say that you did. 3. Read in. A restart of the editor is a wake. In the Sessions room: run python3 -I -B ops/lib/scripts/mind.py show, read the last entry of your own handoff, then make a new read-in with python3 -I -B ops/bin/open --intent \"<what this shift is for>\" and --next until its closing line says complete, each part read whole. In another room: that room's own read-in, if it has one. 4. What was cut. From your room's records and your own files, not from memory, name every command, run, background task or worker that the restart cut off, and anything left half done: a file half written, a station of a packet half run, a copy, an install. If your room has a status command, run it and give its station line (in Sessions: python3 -I -B ops/lib/scripts/packet.py status). Rerun nothing yet. 5. Your handoff. Give the heading and the time of its last entry. If anything you have done since is not in it, write one new entry now, headed START HERE, from the records: what is done, what was cut, what is next. That entry and the read-in's own record are the only things you write in these six steps. 6. Go on. Continue the work you had in hand. A cut run that only reads, or that writes only your own scratch, you may start again. Stop and wait for the operator instead if a cut run was in the middle of an install, a removal, a restore, a write outside your own files, or anything else that needed a go; or if you cannot tell from the records what you were doing. End with one line: your fullness in percent, the time of your handoff's last entry, and either \"working on: ...\" or \"waiting on: ...\".",
+   "provider": "codex",
+   "createdAt": 1796015063594
   }
  ]
 }
