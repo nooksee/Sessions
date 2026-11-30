@@ -528,7 +528,7 @@ Notes:
 
 ### The operator's prompts
 
-For the Codex residents in CC GUI the operator keeps a set of prompts in the plugin's Prompt Library. An exclamation mark typed in the chat input lists them. Each is sent as it stands. The resident reports and stops, with three exceptions: at its own packet station it works that station, the Closeout card has it write its closing handoff and any leaf, and Compaction prep has it update its own handoff. Wake check, Identity check, Packet status and Compaction prep serve a Claude or Copilot resident as they stand when the operator pastes them, with one limit: `myself.py` reads fullness from Claude and Codex bodies only, so a Copilot resident's context pressure line cannot carry a measured figure. The saved Closeout card names the desk of the Session Continuity Manager (`session-doctor`) as the one that runs the rotation, so it serves every resident except the Integrator and the Session Continuity Manager; for those two the operator gives the canonical card (section 4; its one source is `ops/src/reports/closeout.md.tpl`), whose rotation writer is the Contractor the operator assigns.
+For the Codex residents in CC GUI the operator keeps a set of prompts in the plugin's Prompt Library. An exclamation mark typed in the chat input lists them. Each is sent as it stands. The resident reports and stops, with four exceptions: at its own packet station it works that station, the Closeout card has it write its closing handoff and any leaf, Compaction prep has it update its own handoff, and Comeback has it make a new read-in, bring its handoff up to date and go on with its work. Wake check, Identity check, Packet status, Compaction prep and Comeback serve a Claude or Copilot resident as they stand when the operator pastes them, with one limit: `myself.py` reads fullness from Claude and Codex bodies only, so a Copilot resident's context pressure line cannot carry a measured figure. The saved Closeout card names the desk of the Session Continuity Manager (`session-doctor`) as the one that runs the rotation, so it serves every resident except the Integrator and the Session Continuity Manager; for those two the operator gives the canonical card (section 4; its one source is `ops/src/reports/closeout.md.tpl`), whose rotation writer is the Contractor the operator assigns.
 
 | Prompt | When | What comes back |
 | --- | --- | --- |
@@ -537,6 +537,7 @@ For the Codex residents in CC GUI the operator keeps a set of prompts in the plu
 | Packet status | when a packet waits on a resident's station | the resident works its station, or reports whose station it is |
 | Closeout card | when the gauge reaches the reserve (section 4) | the closeout begun, the closing handoff, any leaf written, and ready for rotation |
 | Compaction prep | before a compaction the operator has chosen, when a resident nears its window | its own handoff updated, the context pressure line, and ready for compaction |
+| Comeback | after the editor restarted or crashed | six steps, each reported: the identity lines, the room's folder, a new read-in, what the restart cut off, its handoff's last entry, and the work it goes on with or what it waits on |
 
 No prompt names a person: each names the operator by role, and one that names its sender names it by seat and registry key.
 

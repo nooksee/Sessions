@@ -1,8 +1,9 @@
 {
   "program": "CC GUI",
   "plugin_id": "com.github.idea-claude-code-gui",
-  "measured_version": "0.6.6-fix1",
-  "measured_on": "2026-11-24",
+  "measured_version": "0.6.7",
+  "measured_on": "2026-11-30",
+  "measured_how": "by file at this version; the panel rows that no file answers were last read on the panel on 2026-11-24, at version 0.6.6-fix1",
   "page": "docs/ops/specs/runbook/ccgui.md",
   "registry": "RUNBOOK-05",
   "note": "The values the re-check of the page compares against. Paths are relative to the user's home. No value here is a secret; a key that names a login is checked for presence or absence only, and the login file by its size, time and mode.",
