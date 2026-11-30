@@ -25,6 +25,10 @@ spec.loader.exec_module(take)
 pack = take.pack
 
 NOW = datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc)
+OLD_PRIVATE_LINE = (
+    "- Private: held private by the Session Continuity Manager's default, pending the operator's designation "
+    "(PoT 5.1.4); its counts are not recorded here or in the index\n"
+)
 
 
 def tree(root: Path) -> dict[str, tuple]:
@@ -87,6 +91,13 @@ class TakeTest(unittest.TestCase):
     def do_take(self, *sources, **kw):
         return take.take(self.room, [str(s) for s in sources], kw.get("owner", "zebra-keeper"), kw.get("operation", "an invented set"),
                          kw.get("title"), kw.get("set_name"), kw.get("expect_id"), NOW)
+
+    def do_private_take(self):
+        return take.take(self.room, [str(self.set)], "zebra-keeper", "an invented set", None, None, None, NOW, private=True)
+
+    def pack_command(self, *args):
+        binary = HERE.parents[1] / "ops/bin/pack"
+        return subprocess.run([sys.executable, "-I", "-B", str(binary), *args], capture_output=True, text=True)
 
     def test_take_copies_the_set_whole_and_leaves_the_source_as_it_was(self) -> None:
         before = tree(self.set)
@@ -535,8 +546,7 @@ class TakeTest(unittest.TestCase):
         record = final / "SET.md"
         kept = [l for l in record.read_text(encoding="utf-8").splitlines(keepends=True) if not l.startswith(("- Files: ", "- Bytes: "))]
         at = next(i for i, l in enumerate(kept) if l.startswith("- Packed: ")) + 1
-        kept.insert(at, "- Private: held private by the Session Continuity Manager's default, pending the operator's designation "
-                        "(PoT 5.1.4); its counts are not recorded here or in the index\n")
+        kept.insert(at, OLD_PRIVATE_LINE)
         record.write_text("".join(kept), encoding="utf-8")
         with self.assertRaises(pack.Refused) as caught:
             take.make_private(self.room, final)
@@ -553,8 +563,181 @@ class TakeTest(unittest.TestCase):
         self.assertEqual(part.read_bytes(), b"another run owns these bytes")
         self.assertEqual((final / "SET.md").read_bytes(), before)
 
+    def test_restore_counts_route_matches_a_plain_take_under_both_wordings(self) -> None:
+        final = self.do_take(self.set)
+        record = final / "SET.md"
+        plain = record.read_bytes()
+        manifest = (final / "MANIFEST").read_bytes()
+        head = (self.room / "SESSIONS.md").read_bytes()
+        payload = tree(final / "payload")
+        ident = final.name.rsplit("-", 1)[-1]
+        counts = b"".join(line for line in plain.splitlines(keepends=True) if line.startswith((b"- Files: ", b"- Bytes: ")))
+        old = OLD_PRIVATE_LINE.encode()
+        for reason in (take.PRIVATE_LINE.encode(), old):
+            with self.subTest(old_wording=reason == old):
+                record.write_bytes(plain)
+                take.make_private(self.room, final)
+                marked = record.read_bytes().replace(take.PRIVATE_LINE.encode(), reason)
+                record.write_bytes(marked)
+                result = self.pack_command("take", "--room", str(self.room), "--restore-counts", ident)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(final.name, result.stdout)
+                self.assertNotIn("1280006", result.stdout)
+                self.assertEqual(record.read_bytes(), marked.replace(reason, counts))
+                self.assertEqual(pack.find_set(self.room, ident), final)
+                self.assertEqual((final / "MANIFEST").read_bytes(), manifest)
+                self.assertEqual(tree(final / "payload"), payload)
+                self.assertEqual((self.room / "SESSIONS.md").read_bytes(), head)
+
+    def test_show_and_verify_use_normal_output_after_counts_are_restored(self) -> None:
+        final = self.do_private_take()
+        ident = final.name.rsplit("-", 1)[-1]
+        take.restore_counts(self.room, ident)
+        for arguments, expected in ((["show", ident], "- Files: 3\n- Bytes: 1280006\n"),
+                                    (["show"], "; 3 files, 1280006 bytes"),
+                                    (["verify"], "verify: 1 set(s), 0 fault(s)")):
+            result = self.pack_command("--room", str(self.room), *arguments)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(expected, result.stdout)
+        (final / "payload/a.txt").write_bytes(b"an invented mismatch")
+        result = self.pack_command("--room", str(self.room), "verify", ident)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("1 line(s) of the manifest unmatched, 1 line(s) of the payload unlisted", result.stdout)
+
+    def test_restore_counts_refuses_existing_counts_and_ineligible_marks(self) -> None:
+        final = self.do_private_take()
+        ident = final.name.rsplit("-", 1)[-1]
+        record = final / "SET.md"
+        marked = record.read_bytes()
+        mark = take.PRIVATE_LINE.encode()
+        for replacement, why in ((mark + b"- Files: 1\n", "already holds"),
+                                 (mark + b"- Bytes: 1\n", "already holds"),
+                                 (mark + OLD_PRIVATE_LINE.encode(), "exactly one Private"),
+                                 (b"", "exactly one Private")):
+            with self.subTest(why=why):
+                record.write_bytes(marked.replace(mark, replacement))
+                before = tree(self.room)
+                with self.assertRaisesRegex(pack.Refused, why):
+                    take.restore_counts(self.room, ident)
+                self.assertEqual(tree(self.room), before)
+
+    def test_restore_counts_refuses_a_packed_set_even_with_a_private_mark(self) -> None:
+        case = self.room / "storage/active/zebra-case"
+        case.mkdir()
+        (case / "f.txt").write_bytes(b"x")
+        final = pack.pack(self.room, [case.name], "zebra-keeper", "an invented case", None, None, NOW)
+        record = final / "SET.md"
+        record.write_bytes(record.read_bytes().replace(b"- Files: 1\n- Bytes: 1\n", take.PRIVATE_LINE.encode()))
+        before = tree(self.room)
+        with self.assertRaisesRegex(pack.Refused, "packed out of storage/active"):
+            take.restore_counts(self.room, final.name.rsplit("-", 1)[-1])
+        self.assertEqual(tree(self.room), before)
+
+    def test_restore_counts_refuses_unreadable_or_unbound_manifest(self) -> None:
+        final = self.do_private_take()
+        ident = final.name.rsplit("-", 1)[-1]
+        manifest = final / "MANIFEST"
+        read = pack.read_regular
+
+        def denied(path):
+            if path == manifest:
+                raise PermissionError("invented manifest denial")
+            return read(path)
+
+        before = tree(self.room)
+        with patch.object(pack, "read_regular", denied), self.assertRaisesRegex(pack.Refused, "cannot read .*MANIFEST"):
+            take.restore_counts(self.room, ident)
+        self.assertEqual(tree(self.room), before)
+        manifest.write_bytes(manifest.read_bytes() + b"dir  0  an-extra-row/\n")
+        before = tree(self.room)
+        with self.assertRaisesRegex(pack.Refused, "does not match its id and recorded hash"):
+            take.restore_counts(self.room, ident)
+        self.assertEqual(tree(self.room), before)
+
+    def test_restore_counts_requires_one_matching_recorded_manifest_hash(self) -> None:
+        final = self.do_private_take()
+        ident = final.name.rsplit("-", 1)[-1]
+        record = final / "SET.md"
+        original = record.read_bytes()
+        digest = hashlib.sha256((final / "MANIFEST").read_bytes()).hexdigest()
+        self.assertEqual(digest[:8], ident)
+        line = f"- Manifest sha256: {digest}\n".encode("ascii")
+        self.assertEqual(original.count(line), 1)
+        last = "0" if digest.endswith("1") else "1"
+        different = f"- Manifest sha256: {digest[:-1]}{last}\n".encode("ascii")
+        for replacement in (different, line + line):
+            with self.subTest(duplicated=replacement == line + line):
+                record.write_bytes(original.replace(line, replacement))
+                before = tree(self.room)
+                with self.assertRaisesRegex(pack.Refused, "does not match its id and recorded hash"):
+                    take.restore_counts(self.room, ident)
+                self.assertEqual(tree(self.room), before)
+
+    def test_restore_counts_refuses_private_line_without_line_feed(self) -> None:
+        final = self.do_private_take()
+        ident = final.name.rsplit("-", 1)[-1]
+        record = final / "SET.md"
+        original = record.read_bytes()
+        mark = take.PRIVATE_LINE.encode("ascii")
+        bad_records = (original.replace(mark, mark[:-1] + b"\r"), original.replace(mark, b"") + mark[:-1])
+        for bad in bad_records:
+            with self.subTest(lone_carriage_return=b"\r" in bad):
+                record.write_bytes(bad)
+                before = tree(self.room)
+                with self.assertRaisesRegex(pack.Refused, "Private line.*line feed"):
+                    take.restore_counts(self.room, ident)
+                self.assertEqual(tree(self.room), before)
+
+    def test_manifest_counts_refuses_partial_and_ambiguous_rows(self) -> None:
+        regular = b"a" * 64 + b"  3  path  with space\n"
+        self.assertEqual(take.manifest_counts(regular + b"dir  0  empty/\nlink  0  alias -> path  with space\n"), (1, 3))
+        self.assertEqual(take.manifest_counts(b"dir  0  empty/\n"), (0, 0))
+        for malformed in (regular[:-1], regular + regular, regular.replace(b"  3  ", b"  -3  "),
+                          regular + b"junk\n", b"dir  0  no-trailing-slash\n", b"link  0  a -> b -> c\n",
+                          b"link  0  a -> b\r\n", b"link  0  a -> \n", regular.replace(b"path", b"../path")):
+            with self.subTest(malformed=malformed), self.assertRaises(pack.Refused):
+                take.manifest_counts(malformed)
+
+    def test_failed_count_rename_leaves_prior_record_and_can_retry(self) -> None:
+        final = self.do_private_take()
+        record = final / "SET.md"
+        ident = final.name.rsplit("-", 1)[-1]
+        before = tree(self.room)
+        with patch.object(take.os, "replace", side_effect=OSError("invented rename failure")) as replace:
+            with self.assertRaisesRegex(pack.Refused, "cannot replace the set record"):
+                take.restore_counts(self.room, ident)
+        replace.assert_called_once_with(final / f".SET.md.part-{os.getpid()}", record)
+        parent = final.relative_to(self.room).as_posix()
+        failed = tree(self.room)
+        self.assertEqual(failed[parent][:2], before[parent][:2])
+        # Creating and removing the part may change its parent directory timestamp.
+        self.assertEqual({k: v for k, v in failed.items() if k != parent},
+                         {k: v for k, v in before.items() if k != parent})
+        take.restore_counts(self.room, ident)
+        after = tree(self.room)
+        changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
+        self.assertIn(b"- Files: 3\n- Bytes: 1280006\n", record.read_bytes())
+        # Replacing a file may change its parent directory timestamp.
+        self.assertEqual(changed - {parent}, {record.relative_to(self.room).as_posix()})
+
+    def test_restore_count_route_refuses_any_new_take_arguments(self) -> None:
+        final = self.do_private_take()
+        ident = final.name.rsplit("-", 1)[-1]
+        argv = ("take", "--room", str(self.room), "--restore-counts", ident)
+        for extra in ((str(self.set),), ("--owner", "zebra-keeper"), ("--operation", "invented"),
+                      ("--title", "invented"), ("--set-name", "invented"), ("--expect-id", ident),
+                      ("--private",), ("--restore-counts", ident)):
+            with self.subTest(arguments=extra):
+                before = tree(self.room)
+                result = self.pack_command(*argv, *extra)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("may only be combined with --room", result.stderr)
+                self.assertEqual(tree(self.room), before)
+
     def test_every_take_writer_refuses_the_same_room_lock(self) -> None:
         final = self.do_take(self.set)
+        private = take.take(self.room, [str(self.out / "one.md")], "zebra-keeper", "invented", None,
+                            "lock-probe", None, NOW, private=True)
         logs = self.room / "logs"
         logs.mkdir(mode=0o700, exist_ok=True)
         fd = os.open(logs / "pack.lock", os.O_RDWR | os.O_CREAT, 0o600)
@@ -563,10 +746,11 @@ class TakeTest(unittest.TestCase):
             for operation in (
                 lambda: self.do_take(self.out / "one.md", set_name="blocked"),
                 lambda: take.make_private(self.room, final),
+                lambda: take.restore_counts(self.room, private.name.rsplit("-", 1)[-1]),
             ):
                 with self.subTest(operation=operation):
                     before = tree(self.room)
-                    with self.assertRaises(pack.Refused):
+                    with self.assertRaisesRegex(pack.Refused, "writer lock"):
                         operation()
                     self.assertEqual(tree(self.room), before)
         finally:
@@ -591,6 +775,7 @@ class TakeTest(unittest.TestCase):
             take.main(["--help"])
         self.assertEqual(caught.exception.code, 0)
         self.assertIn("holds material the law protects or the operator designated", " ".join(out.getvalue().split()))
+        self.assertIn("--restore-counts ID", out.getvalue())
 
     def test_taken_set_extends_the_same_chain_without_touching_its_source(self) -> None:
         first = self.do_take(self.out / "one.md", set_name="first")

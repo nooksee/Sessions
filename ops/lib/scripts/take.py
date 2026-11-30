@@ -19,6 +19,9 @@ What this tool will not do:
   * It follows no link; a link is copied as a link.
   * It takes nothing from inside the room; a case in storage/active goes through `pack`.
 
+Separately, --restore-counts replaces only the record of one eligible taken set when the
+authority for its private mark has ended.
+
 Scratch build of 2026-11-27, written by the Session Continuity Manager (session-doctor) on the
 operator's order of that day. It uses pack.py beside it and changes none of it. It reaches main
 only by a packet, as one tool with the packer.
@@ -31,6 +34,7 @@ import datetime
 import hashlib
 import importlib.util
 import os
+import re
 import shutil
 import stat
 import sys
@@ -151,6 +155,18 @@ PRIVATE_REASON = "holds material the law protects or the operator designated"
 PRIVATE_LINE = PRIVATE_MARK + PRIVATE_REASON + " (PoT 5.1.4); its counts are not recorded\n"
 
 
+def replace_record(record: Path, data: bytes) -> None:
+    part = record.with_name(f".SET.md.part-{os.getpid()}")
+    created = False
+    try:
+        pack.write_new(part, data)
+        created = True
+        os.replace(part, record)
+    finally:
+        if created and part.exists():
+            os.unlink(part)
+
+
 @pack.writer
 def make_private(room: Path, folder: Path) -> None:
     """Take the counts out of a taken set's record. The payload, the manifest and the head are not touched.
@@ -169,15 +185,80 @@ def make_private(room: Path, folder: Path) -> None:
         raise Refused(f"{folder.name}: its record does not hold exactly one Files line and one Bytes line")
     at = next(i for i, line in enumerate(kept) if line.startswith("- Packed: ")) + 1
     kept.insert(at, PRIVATE_LINE)
-    part = folder / f".SET.md.part-{os.getpid()}"
-    created = False
+    replace_record(record, "".join(kept).encode("utf-8"))
+
+
+def manifest_counts(data: bytes) -> tuple[int, int]:
+    """Count regular-file rows only, refusing incomplete or ambiguous manifests."""
+    if not data.endswith(b"\n"):
+        raise Refused("the set's MANIFEST is empty or has an incomplete last row")
+    paths = set()
+    files = total = 0
+    for row in data[:-1].split(b"\n"):
+        fields = row.split(b"  ", 2)
+        if len(fields) != 3 or pack.MANIFEST_CONTROL.search(row):
+            raise Refused("the set's MANIFEST has an invalid row")
+        kind, size, name = fields
+        if kind == b"dir" and size == b"0" and name.endswith(b"/"):
+            name = name[:-1]
+        elif kind == b"link" and size == b"0":
+            name, sep, target = name.partition(pack.LINK_SEPARATOR)
+            if not sep or not target or pack.manifest_link(name, os.fsdecode(target)) != row:
+                raise Refused("the set's MANIFEST has an invalid link row")
+        elif re.fullmatch(rb"[0-9a-f]{64}", kind) and re.fullmatch(rb"0|[1-9][0-9]*", size):
+            try:
+                total += int(size)
+            except ValueError as error:
+                raise Refused("the set's MANIFEST has an invalid file size") from error
+            files += 1
+        else:
+            raise Refused("the set's MANIFEST has an invalid row")
+        if any(part in (b"", b".", b"..") for part in name.split(b"/")) or name in paths:
+            raise Refused("the set's MANIFEST has an invalid or repeated path")
+        paths.add(name)
+    return files, total
+
+
+@pack.writer
+def restore_counts(room: Path, ident: str) -> Path:
+    """Replace the private mark with verified manifest totals; touch no other set file."""
+    if not re.fullmatch(r"[0-9a-f]{8}", ident):
+        raise Refused("--restore-counts needs one eight-digit lowercase hexadecimal set ID")
+    folder = pack.find_set(room, ident)
+    record = folder / "SET.md"
     try:
-        pack.write_new(part, "".join(kept).encode("utf-8"))
-        created = True
-        os.replace(part, record)
-    finally:
-        if created and part.exists():
-            os.unlink(part)
+        lines = pack.read_regular(record).splitlines(keepends=True)
+    except OSError as error:
+        raise Refused(f"cannot read the set record ({type(error).__name__})") from error
+    if not any(line.startswith(b"- Taken from: ") for line in lines) or any(
+        line.startswith(b"- Source:") for line in lines
+    ):
+        raise Refused("not a taken set; changing a set packed out of storage/active requires separate authority")
+    if any(line.startswith((b"- Files:", b"- Bytes:")) for line in lines):
+        raise Refused("the set record already holds a Files or Bytes line")
+    private = [i for i, line in enumerate(lines) if line.startswith(PRIVATE_MARK.encode("ascii"))]
+    if len(private) != 1:
+        raise Refused("the set record must hold exactly one Private line")
+    at = private[0]
+    if not lines[at].endswith(b"\n"):
+        raise Refused("the Private line must end in a line feed")
+    try:
+        data = pack.read_regular(folder / "MANIFEST")
+    except OSError as error:
+        raise Refused(f"cannot read the set's MANIFEST ({type(error).__name__})") from error
+    digest = hashlib.sha256(data).hexdigest()
+    mark = b"- Manifest sha256: "
+    hashes = [line[len(mark):].rstrip(b"\r\n") for line in lines if line.startswith(mark)]
+    if not digest.startswith(ident) or hashes != [digest.encode("ascii")]:
+        raise Refused("the set's MANIFEST does not match its id and recorded hash")
+    files, total = manifest_counts(data)
+    ending = b"\r\n" if lines[at].endswith(b"\r\n") else b"\n"
+    lines[at] = f"- Files: {files}".encode("ascii") + ending + f"- Bytes: {total}".encode("ascii") + ending
+    try:
+        replace_record(record, b"".join(lines))
+    except OSError as error:
+        raise Refused(f"cannot replace the set record ({type(error).__name__})") from error
+    return folder
 
 
 @pack.writer
@@ -301,18 +382,31 @@ def take(room: Path, sources: list[str], owner: str, operation: str, title: str 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="take.py", description=__doc__.split("\n\n")[0])
     parser.add_argument("--room", help="the room; default: found above this script")
-    parser.add_argument("sources", nargs="+", help="absolute path of one set folder, or of loose files")
-    parser.add_argument("--owner", required=True, help="registry key of who answers for the set")
-    parser.add_argument("--operation", required=True, help="one line: what the set is")
+    parser.add_argument("sources", nargs="*", help="absolute path of one set folder, or of loose files")
+    parser.add_argument("--owner", help="new take: registry key of who answers for the set")
+    parser.add_argument("--operation", help="new take: one line on what the set is")
     parser.add_argument("--title", help="one line for the record; default: the set's name")
     parser.add_argument("--set-name", help="the set's name; default: the folder's name")
     parser.add_argument("--expect-id", help="refuse unless the set hashes to this id")
     parser.add_argument("--private", action="store_true", help=f"the set {PRIVATE_REASON}; record no counts (PoT 5.1.4)")
+    parser.add_argument("--restore-counts", action="append", metavar="ID",
+                        help="restore counts for one taken set by ID, only when the private mark is no longer authorized")
     args = parser.parse_args(argv)
+    if args.restore_counts:
+        take_options = (args.owner, args.operation, args.title, args.set_name, args.expect_id)
+        if len(args.restore_counts) != 1 or args.sources or args.private or any(v is not None for v in take_options):
+            parser.error("--restore-counts takes one set ID and may only be combined with --room")
+    elif not args.sources or args.owner is None or args.operation is None:
+        parser.error("a new take needs sources, --owner and --operation")
     try:
-        final = take(pack.room_of(args.room), args.sources, args.owner, args.operation, args.title, args.set_name,
-                     args.expect_id, datetime.datetime.now().astimezone(), args.private)
-        print(f"taken: archives/sessions/{final.name}")
+        room = pack.room_of(args.room)
+        if args.restore_counts:
+            final = restore_counts(room, args.restore_counts[0])
+            print(f"counts restored: archives/sessions/{final.name}")
+        else:
+            final = take(room, args.sources, args.owner, args.operation, args.title, args.set_name,
+                         args.expect_id, datetime.datetime.now().astimezone(), args.private)
+            print(f"taken: archives/sessions/{final.name}")
     except Refused as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
         return 2
