@@ -561,6 +561,7 @@ file the whole case in private `archives/sessions/`. The one-line
 `SESSIONS.md` names the newest set's record; `ops/bin/pack show` locates
 older sets from their own records. See the [binary spec](ops/specs/binaries/pack.md)
 for the read-only commands, the external copy-in route and reversal.
+For material the law protects or the operator designated (PoT 5.1.4), `pack take --private` marks a taken set and withholds its counts; only when the mark no longer applies and the change is authorized, use `pack take --restore-counts ID` to recover the totals from its manifest.
 
 Also:
 - The legacy scripts moved from `Scripts/` to `ops/lib/scripts/` on 2026-11-01, one word each with a spec (`docs/ops/specs/runbook/port.md`); the two frozen remains are under `archives/legacy/Scripts/`.
