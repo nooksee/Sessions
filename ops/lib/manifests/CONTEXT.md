@@ -57,6 +57,7 @@ requirement. No reader acquires a resident identity merely by entering the room.
 | Landed packets | archives/packets/ | One leaf per landed packet: contract, measured results, audit verdict; written only by the packet tool; public |
 | Mind index / leaves | MIND.md (pointers only); archives/mind/ | Mind tool and authorized continuity operations; private |
 | Tool behavior / parameters | docs/ops/specs/ | Its writer, reviewer and implementation; do not duplicate formulas here |
+| Tooling design discipline | The Control room's docs/DESIGN.md (correct by construction), read where it stands and never copied here | Before a linter, script, guard or validation binary: the Integrator's work order, the Contractor's narrative and the Auditor's audit (Control policy, PoT 1.2.1; field guide, section 4) |
 | Inventory | docs/ops/registry/ | Help/manual discovery, not state or permissions |
 | Procedures / glossary | docs/MANUAL.md | Operator and assigned actors |
 | Locations and current holds | docs/ops/README.md | Navigation, custody/Control ownership and bounded migration inventory |

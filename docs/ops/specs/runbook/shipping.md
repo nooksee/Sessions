@@ -97,6 +97,13 @@ LANDED: DP-SES-0007; reviews: <who reviewed, and the findings of each>; the room
 6. **Say less.** The leaf and `status` carry the state. A nudge to whoever is next is one line: run `status`.
 7. **The audit comes first.** A packet waiting on a verdict holds the whole room, so the Auditor answers it before other work.
 8. **If the tool is wrong, the fix is a packet.** Report the exact line to the Integrator. Do not edit around it.
+9. **A tool is designed correct by construction.** Before a packet adds or changes a linter, script, guard or validation binary, the Integrator's work order answers the five questions of the Control room's design discipline (`docs/DESIGN.md` there, section 1), and names the hash of the text it read. The questions are:
+   - is the check a well-formed assertion or a fight against behavior;
+   - is structural prevention available;
+   - if it is, why it is not viable or proportionate;
+   - the deletion test, scored A to D;
+   - whether the cost stays within three times the payoff.
+   At the close, the Contractor's narrative says that the preflight was present, justifies any enforcement code over 100 lines, and notes a structural fix found viable but deferred. The Auditor asks both at the audit. A packet that adds no tool says so in one line of its objective. Control policy ranks first here (PoT 1.2.1); this room points to it and does not copy it.
 
 ## 5. What changed, habit by habit
 
