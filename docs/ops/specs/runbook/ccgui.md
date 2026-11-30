@@ -4,7 +4,7 @@ Registry entry: `docs/ops/registry/runbook.md` (`RUNBOOK-05`). Written 2026-11-2
 
 ## 1. What this page is
 
-CC GUI is the JetBrains plugin "Claude, Codex and More", plugin id `com.github.idea-claude-code-gui`, measured at version 0.6.6-fix1 by a walk of its panels on 2026-11-24, and at version 0.6.7 by its files on 2026-11-30; the panel rows that no file answers were last read at 0.6.6-fix1. Since JetBrains AI Chat was removed on 2026-11-24, it is the operator's surface for the Codex residents. Swttch remains the surface for the Claude residents.
+CC GUI is the JetBrains plugin "Claude, Codex and More", plugin id `com.github.idea-claude-code-gui`, measured at version 0.6.6-fix1 by a walk of its panels on 2026-11-24, and at version 0.6.7 by its files on 2026-11-30; the panel rows that no file answers were last read at 0.6.6-fix1. Since JetBrains AI Chat was removed on 2026-11-24, it is the operator's surface for the Codex residents. Swttch remains the surface for the Claude residents; that panel has a Prompt Library of its own, which `RUNBOOK-06` (`docs/ops/specs/runbook/claudegui.md`) records.
 
 The plugin's settings are host software and stay off the repository. They live in the user's `~/.codemoss/` folder, in the IDE's own options, and in the configuration that every resident shares: `~/.codex/` for Codex and `~/.claude/` for Claude. This page records only the settings that continuity depends on: the value, why, and who may change it. It also records what the plugin was measured to do, and how to check it again after an update.
 
@@ -55,7 +55,7 @@ One page per program. Settings are not portable between programs, so this page b
 
 The page's working parts sit in the room's runbook home, `ops/src/runbook/ccgui/`, beside the other runbook assets. The folder carries the page's one-word name, and each part has a one-word name of its own:
 - `baseline.json`: the values section 5 compares against, the adapter between this program and the room. When the plugin changes, this file and this page change, and the residents do not.
-- `prompts.json`: the operator's global prompts, in the Prompt Library's own export format: Identity check, Wake check, Closeout card, Packet status, Compaction prep and Comeback. Each keeps the id of the prompt in the library, so an import that chooses Overwrite replaces that prompt in place. The room is written as `<room>`. Each is saved as one line; Comeback numbers its six steps in its text.
+- `prompts.json`: the operator's global prompts, in the Prompt Library's own export format: Identity check, Wake check, Closeout card, Packet status, Compaction prep and Comeback. Each keeps the id of the prompt in the library, so an import that chooses Overwrite replaces that prompt in place. The room is written as `<room>`. Each is saved as one line; Comeback numbers its six steps in its text. The Claude panel's master, `ops/src/runbook/claudegui/prompts.json`, holds the same six, and the help tool's self-test holds the two to each other. What makes a saved prompt stale, and what catches it, is in `RUNBOOK-06`, section 5, for both panels.
 
 **How a prompt is worded.** No prompt names a person. The operator is named by role, and a prompt that names its sender names it by seat and registry key: a name does not address one seat, and a key does. The Closeout card names the desk that runs a rotation by seat and key for the same reason, and because it serves residents of rooms that have an Integrator of their own.
 

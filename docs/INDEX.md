@@ -93,6 +93,7 @@ Runbook:
 * [ops/specs/runbook/shipping.md](ops/specs/runbook/shipping.md): the field guide to shipping: how the team works a dispatch packet, function by function, with the working agreements and what each refusal means.
 * [ops/specs/runbook/repository.md](ops/specs/runbook/repository.md): the repository's boundary, Git lifecycle, recovery and hosted checks.
 * [ops/specs/runbook/ccgui.md](ops/specs/runbook/ccgui.md): the CC GUI plugin's settings that continuity relies on, what the plugin was measured to do, and the re-check after an update.
+* [ops/specs/runbook/claudegui.md](ops/specs/runbook/claudegui.md): the Claude panel's Prompt Library: its store, how it is written on the operator's word, and what makes a saved prompt stale.
 
 Tests:
 * [ops/specs/tools/test/gauge.md](ops/specs/tools/test/gauge.md): what `tools/test/test_gauge.py` proves, test by test (21).
@@ -117,6 +118,7 @@ Tests:
 * `../ops/src/runbook/agents/agent-input.yaml`: resident packet form fields and delivery boundary.
 * `../ops/src/runbook/ccgui/prompts.json`: the operator's global prompts for CC GUI's Prompt Library, in its own export format, with the room written as `<room>` (RUNBOOK-05).
 * `../ops/src/runbook/ccgui/baseline.json`: the values the CC GUI re-check compares against (RUNBOOK-05).
+* `../ops/src/runbook/claudegui/prompts.json`: the operator's prompts for the Claude panel's Prompt Library, in its own export format, with the room written as `<room>` (RUNBOOK-06).
 * `../ops/src/reports/source-change.md.tpl`: bounded source/configuration change receipt, distinct from rotation and custody receipts; for a change to tracked files the packet leaf is the record.
 
 ## 6. Landed packets
