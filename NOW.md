@@ -8,7 +8,7 @@ Detail: `archives/board-history-20261107.md`, the manual and `archives/receipts/
 
 - **Repository:** `nooksee/Sessions`, public; `main` protected (strict `sessions-gates`); a change lands only as one dispatch packet (PoT 6.1.4).
 - **Team:** a packet's leaf names by registry key who carries each function: Integrator, Contractor, Auditor, Orchestrator (PoT 6.1.4). Start with `ops/bin/open`, then `packet.py status`.
-- **Routes:** Claude residents use session messages; Codex and Copilot residents currently receive the operator's paste. This describes the present routes, not a rule.
+- **Routes:** Claude: session messages. Codex open in the plugin: a queued message, else the operator's paste. Copilot: the operator's paste. No route from Codex to Claude. Present routes, not a rule.
 - **Custody:** ruled as three roots on three disks (2026-11-08, 2026-11-11). Measured 2026-11-27: the user_vol root's folder is on hard_vol1, so two disks hold the three; a ruling is awaited.
 - **Host:** SQLite rolled back to the official 3.45.1-1ubuntu2.8 on 2026-11-07, its .9 pinned out, by the maintenance resident's receipt; the indexer quiet since; its audit is Control's.
 
