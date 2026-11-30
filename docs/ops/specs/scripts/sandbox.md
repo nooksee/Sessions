@@ -8,13 +8,13 @@ Ported legacy tool. Its own docstring opens: "Prepare an isolated Codex session 
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/build_codex_session_sandbox.py` (sha256 `4239c2d8daeff68f43c83bd72593d7f5ab6506c4d5431178e2d8d99abc84bca1`) was copied to `ops/lib/scripts/sandbox.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1).
+1. Port history: `Scripts/build_codex_session_sandbox.py` (sha256 `4239c2d8daeff68f43c83bd72593d7f5ab6506c4d5431178e2d8d99abc84bca1`) was copied to `ops/lib/scripts/sandbox.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1). The tool now anchors at `Path(__file__).resolve().parents[3]`, without a default sandbox directory.
 2. Command line: `python3 -I -B ops/lib/scripts/sandbox.py`. Options as the script declares them:
    - `--source`: Source JSONL or JSONL backup to measure.
    - `--candidate`: Optional prebuilt derivative candidate. If omitted, the source is used as a baseline candidate.
    - `--dry-run`: Print the planned sandbox layout without writing files.
    - `--prepare`: Copy the candidate into an isolated sandbox and write receipts.
-   - `--sandbox-root`: Parent directory for sandbox runs. Default: Sessions/Lab/Codex-Session-Sandbox.
+   - `--sandbox-root`: Required; parent directory for sandbox runs in owned scratch. Missing it refuses on one line before reading the copied input.
    - `--stamp`: Optional stable run stamp for repeatable tests. Default: current local timestamp.
    - `--no-auth`: Required default posture. Accepted for explicitness; auth files are never copied by this script.
 3. Reads and writes: as the docstring states (482 characters; the first paragraph is quoted above and the rest remains in the script). The port added no read and no write.

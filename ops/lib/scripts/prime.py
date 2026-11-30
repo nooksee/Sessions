@@ -13,23 +13,19 @@ from datetime import datetime
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[4]
-INVENTORY = ROOT / "Sessions" / "logs"
-PACKET_ROOT = ROOT / "Sessions" / "Candidates"
+ROOT = Path(__file__).resolve().parents[3]
+INVENTORY = ROOT / "logs"
 
 BOOT_CANON = [
     "README.md",
-    "START.md",
-    "STATUS.md",
-    "REVIEW.md",
-    "llms.txt",
-    "Sessions/README.md",
-    "Sessions/INDEX.md",
-    "Sessions/Plans/session-asset-management.md",
-    "Sessions/Plans/session-succession-management.md",
-    "Sessions/Plans/prime-session-candidate-standard.md",
-    "Sessions/archives/legacy/Scripts/README.md",
-    "Sessions/logs/README.md",
+    "AGENTS.md",
+    "PoT.md",
+    "ops/lib/manifests/CONTEXT.md",
+    "ops/lib/manifests/CONSTRAINTS.md",
+    "RoR.md",
+    "NOW.md",
+    "INDEX.md",
+    "docs/MANUAL.md",
 ]
 
 EVIDENCE_INPUTS = {
@@ -285,19 +281,27 @@ def main() -> int:
         help="Candidate packet profile to build.",
     )
     parser.add_argument("--stamp", default=datetime.now().strftime("%Y%m%d-%H%M%S"))
+    parser.add_argument("--packet-root", help="Required: parent directory for candidate packets in owned scratch.")
     parser.add_argument(
         "--current-only",
         action="store_true",
         help="Refresh only current-<profile> packet directories without retaining stamped packet directories.",
     )
     args = parser.parse_args()
+    if not args.packet_root:
+        raise SystemExit("refused: --packet-root is required")
 
     profiles = ["normal", "live-usb"] if args.profile == "both" else [args.profile]
-    PACKET_ROOT.mkdir(parents=True, exist_ok=True)
+    packet_root = Path(args.packet_root).expanduser().resolve()
+    if ROOT / "var/tmp" not in packet_root.parents:
+        raise SystemExit("refused: --packet-root must be an owned directory under the room's var/tmp/")
+    if not args.current_only and Path(args.stamp).name != args.stamp:
+        raise SystemExit("refused: --stamp must be a name, not a path")
+    packet_root.mkdir(parents=True, exist_ok=True)
     base_git = git_state()
     manifests = []
     for profile in profiles:
-        current_dir = PACKET_ROOT / f"current-{profile}"
+        current_dir = packet_root / f"current-{profile}"
         if args.current_only:
             out_dir = current_dir
             if out_dir.exists() or out_dir.is_symlink():
@@ -307,7 +311,7 @@ def main() -> int:
                     out_dir.unlink()
             manifest = write_packet(profile, out_dir, base_git)
         else:
-            out_dir = PACKET_ROOT / f"{args.stamp}-{profile}"
+            out_dir = packet_root / f"{args.stamp}-{profile}"
             manifest = write_packet(profile, out_dir, base_git)
             if current_dir.exists() or current_dir.is_symlink():
                 if current_dir.is_dir() and not current_dir.is_symlink():

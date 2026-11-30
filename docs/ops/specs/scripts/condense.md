@@ -8,15 +8,15 @@ Ported legacy tool. Its own docstring opens: "Condense old Codex compacted-histo
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/condense_codex_compacted_history.py` (sha256 `af70ea42d28c55cf04a0af6917f118a22fe3164a687b0f35eec9b6a2c1de52fc`) was copied to `ops/lib/scripts/condense.py` on 2026-11-01 with 2 edit(s): parents[2] -> parents[4] (1); "Sessions/Scripts/condense_codex_compacted_history.py" -> "Sessions/ops/lib/scripts/condense.py" (1).
+1. Port history: `Scripts/condense_codex_compacted_history.py` (sha256 `af70ea42d28c55cf04a0af6917f118a22fe3164a687b0f35eec9b6a2c1de52fc`) was copied to `ops/lib/scripts/condense.py` on 2026-11-01 with 2 edit(s): parents[2] -> parents[4] (1); "Sessions/Scripts/condense_codex_compacted_history.py" -> "Sessions/ops/lib/scripts/condense.py" (1). The tool now anchors at `Path(__file__).resolve().parents[3]`; copied inputs stay in the room and evidence stays in its `logs/`.
 2. Command line: `python3 -I -B ops/lib/scripts/condense.py`. Options as the script declares them:
    - `--source`: Copied JSONL candidate to read.
-   - `--destination`: Destination derivative JSONL. Default: lab path under Sessions/Lab.
+   - `--destination`: Required; derivative JSONL under the room's owned `var/tmp/` scratch. Missing it refuses on one line before reading the copied input.
    - `--stamp`: Stable stamp for repeatable output. Default: local timestamp.
    - `--keep-latest-compacted`: Preserve the latest N compacted rows exactly. Default: 32.
    - `--receipt-group-size`: Maximum condensed compacted rows represented by one receipt row. Default: 50.
    - `--dry-run`: Measure only; do not write the derivative.
-   - `--write-evidence`: Write evidence under Sessions/Evidence.
+   - `--write-evidence`: Write evidence under the room's `logs/`.
 3. Reads and writes: as the docstring states (274 characters; the first paragraph is quoted above and the rest remains in the script). The port added no read and no write.
 
 ## Anecdotal Anchor

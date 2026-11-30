@@ -15,22 +15,18 @@ import subprocess
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[4]
-INVENTORY = ROOT / "Sessions" / "logs"
+ROOT = Path(__file__).resolve().parents[3]
+INVENTORY = ROOT / "logs"
 CANON = [
     "README.md",
-    "START.md",
-    "STATUS.md",
-    "REVIEW.md",
-    "llms.txt",
-    "Sessions/README.md",
-    "Sessions/INDEX.md",
-    "Sessions/Plans/session-asset-management.md",
-    "Sessions/Plans/session-succession-management.md",
-    "Plans/github-publication-privacy.md",
-    "Plans/operator-and-system-continuity-audit-current.md",
-    "Sessions/archives/legacy/Scripts/README.md",
-    "Sessions/logs/README.md",
+    "AGENTS.md",
+    "PoT.md",
+    "ops/lib/manifests/CONTEXT.md",
+    "ops/lib/manifests/CONSTRAINTS.md",
+    "RoR.md",
+    "NOW.md",
+    "INDEX.md",
+    "docs/MANUAL.md",
 ]
 
 
@@ -100,6 +96,7 @@ Session files are cold evidence and continuity inputs. They do not outrank canon
 {canon_lines}
 
 ## Git State
+- room root: `{ROOT}`
 - branch: `{branch}`
 - head: `{head}`
 - remote:
@@ -120,9 +117,9 @@ Largest known session assets:
 {largest_lines}
 
 ## Continuity Procedure
-1. Read `README.md`, `START.md`, `STATUS.md`, and `llms.txt`.
-2. Read `Sessions/Plans/session-asset-management.md`.
-3. Treat `Sessions/logs/codex-session-assets-*` reports as evidence.
+1. Follow the room's read-in order from `ops/bin/help read`.
+2. Read the operational map at `docs/ops/README.md`.
+3. Treat `logs/codex-session-assets-*` reports as evidence.
 4. Preserve raw session files before any derivative experiment.
 5. Promote only operator-approved findings into canon.
 6. Keep private session backups out of Dropbox payload and out of Git tracking.

@@ -8,11 +8,11 @@ Ported legacy tool. Its own docstring opens: "Build a local VM load-test chamber
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/build_codex_vm_loadtest_env.py` (sha256 `78e6ab31f6dc7b3fd183ec4ee90d41f1e1e4198e71f818a54a56b18224facb3e`) was copied to `ops/lib/scripts/chamber.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1).
+1. Port history: `Scripts/build_codex_vm_loadtest_env.py` (sha256 `78e6ab31f6dc7b3fd183ec4ee90d41f1e1e4198e71f818a54a56b18224facb3e`) was copied to `ops/lib/scripts/chamber.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1). The tool now anchors at `Path(__file__).resolve().parents[3]`, without a default chamber directory.
 2. Command line: `python3 -I -B ops/lib/scripts/chamber.py`. Options as the script declares them:
-   - `--sandbox-run`: Prepared Sessions/Lab/Codex-Session-Sandbox/<run> directory.
+   - `--sandbox-run`: Prepared Codex session sandbox run directory.
    - `--stamp`: Stable output directory name. Default: current local timestamp.
-   - `--output-root`: Parent output directory. Default: Sessions/Lab/VM-Load-Test.
+   - `--output-root`: Required; parent directory for chamber output in owned scratch. Missing it refuses on one line before reading the sandbox.
    - `--disk-size`: Sparse qcow2 disk size to create. Default: 40G.
    - `--dry-run`: Print planned paths and checks without writing files.
    - `--prepare`: Create VM load-test chamber files. Does not launch the VM.

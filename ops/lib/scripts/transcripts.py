@@ -22,9 +22,8 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path(__file__).resolve().parents[4]
-LAB = ROOT / "Sessions" / "Lab" / "Tool-Transcript-Condensation"
-EVIDENCE = ROOT / "Sessions" / "logs"
+ROOT = Path(__file__).resolve().parents[3]
+EVIDENCE = ROOT / "logs"
 
 
 @dataclass
@@ -52,7 +51,7 @@ class Unit:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, help="Copied JSONL candidate to read.")
-    parser.add_argument("--destination", help="Destination derivative JSONL. Default: lab path under Sessions/Lab.")
+    parser.add_argument("--destination", help="Required: derivative JSONL in owned scratch under var/tmp/.")
     parser.add_argument("--stamp", help="Stable stamp for repeatable output. Default: local timestamp.")
     parser.add_argument(
         "--target-response-items",
@@ -78,8 +77,11 @@ def parse_args() -> argparse.Namespace:
         help="If paired function calls are insufficient, allow old reasoning rows to be condensed.",
     )
     parser.add_argument("--dry-run", action="store_true", help="Measure only; do not write the derivative.")
-    parser.add_argument("--write-evidence", action="store_true", help="Write evidence under Sessions/logs.")
-    return parser.parse_args()
+    parser.add_argument("--write-evidence", action="store_true", help="Write evidence under the room's logs/.")
+    args = parser.parse_args()
+    if not args.destination:
+        raise SystemExit("refused: --destination is required")
+    return args
 
 
 def now_stamp() -> str:
@@ -330,7 +332,7 @@ def build_receipt_row(group: dict[str, Any], evidence_json: Path, stamp: str) ->
             "role": "assistant",
             "content": [{"type": "output_text", "text": text}],
             "phase": "commentary",
-            "condensed_by": "Sessions/ops/lib/scripts/transcripts.py",
+            "condensed_by": "ops/lib/scripts/transcripts.py",
             "condensation_stamp": stamp,
         },
     }
@@ -474,15 +476,12 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     if not source.exists() or not source.is_file():
         raise SystemExit(f"Source not found: {source}")
     if ROOT not in source.parents:
-        raise SystemExit("Refusing source outside repo Sessions lane. Copy the candidate into Sessions/Lab first.")
+        raise SystemExit("Refusing source outside the room. Place the copied candidate in owned scratch first.")
 
     stamp = args.stamp or now_stamp()
-    run_root = LAB / stamp
-    destination = Path(args.destination).expanduser().resolve() if args.destination else run_root / source.name
-    if ROOT not in destination.parents:
-        raise SystemExit("Refusing destination outside repo root.")
-    if LAB not in destination.parents:
-        raise SystemExit("Refusing destination outside Sessions/Lab/Tool-Transcript-Condensation.")
+    destination = Path(args.destination).expanduser().resolve()
+    if ROOT / "var/tmp" not in destination.parents:
+        raise SystemExit("Refusing destination outside the room's var/tmp/ scratch lane.")
     if destination.exists() and not args.dry_run:
         raise SystemExit(f"Destination already exists: {destination}")
 

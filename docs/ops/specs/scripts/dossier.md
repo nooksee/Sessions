@@ -8,7 +8,7 @@ Ported legacy tool. Its own docstring opens: "Build a deterministic Codex sessio
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/build_codex_session_handoff.py` (sha256 `059486f4b05af16ce659616fd418cc85920842f5dd05d15e36b3da6f6d4edd7b`) was copied to `ops/lib/scripts/dossier.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1).
+1. Port history: `Scripts/build_codex_session_handoff.py` (sha256 `059486f4b05af16ce659616fd418cc85920842f5dd05d15e36b3da6f6d4edd7b`) was copied to `ops/lib/scripts/dossier.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1). The tool now anchors at `Path(__file__).resolve().parents[3]`, runs Git in the room, and prints the room root and room-relative canon pointers in the generated handoff. Inventory remains in the room's `logs/`.
 2. Command line: `python3 -I -B ops/lib/scripts/dossier.py`. Options as the script declares them:
    - `--inventory-dir`: (no help text in the script)
    - `--output`: Optional explicit output path.

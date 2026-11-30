@@ -8,7 +8,7 @@ Ported legacy tool. Its own docstring opens: "Inspect Codex compacted-history ro
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/inspect_compacted_history.py` (sha256 `28b769cd11f1c7f215fd9e7466386840e8602f5a27e763a66485c5671f7388d2`) was copied to `ops/lib/scripts/history.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1).
+1. Port history: `Scripts/inspect_compacted_history.py` (sha256 `28b769cd11f1c7f215fd9e7466386840e8602f5a27e763a66485c5671f7388d2`) was copied to `ops/lib/scripts/history.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1). The tool now anchors at `Path(__file__).resolve().parents[3]` and uses the room's `logs/` for evidence.
 2. Command line: `python3 -I -B ops/lib/scripts/history.py`. Options as the script declares them:
    - `--session`: Explicit session JSONL to inspect.
    - `--latest`: Inspect the newest largest live session.

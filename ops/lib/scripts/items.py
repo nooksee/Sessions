@@ -18,8 +18,8 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path(__file__).resolve().parents[4]
-EVIDENCE = ROOT / "Sessions" / "logs"
+ROOT = Path(__file__).resolve().parents[3]
+EVIDENCE = ROOT / "logs"
 
 
 def parse_args() -> argparse.Namespace:

@@ -8,7 +8,7 @@ Ported legacy tool. Its own docstring opens: "Inventory local Codex session asse
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/inventory_codex_sessions.py` (sha256 `ef333ab09fd196087e435e2a6bb99e446bcc9a01e5a973442a38da71c35d8e54`) was copied to `ops/lib/scripts/inventory.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1).
+1. Port history: `Scripts/inventory_codex_sessions.py` (sha256 `ef333ab09fd196087e435e2a6bb99e446bcc9a01e5a973442a38da71c35d8e54`) was copied to `ops/lib/scripts/inventory.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1). The tool now anchors at `Path(__file__).resolve().parents[3]` and keeps inventory in the room's `logs/`.
 2. Command line: `python3 -I -B ops/lib/scripts/inventory.py`. Options as the script declares them:
    - `--codex-home`: (no help text in the script)
    - `--inventory-dir`: (no help text in the script)

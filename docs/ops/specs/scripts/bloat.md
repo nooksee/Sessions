@@ -8,7 +8,7 @@ Ported legacy tool. Its own docstring opens: "Analyze Codex session JSONL pressu
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/analyze_codex_session_bloat.py` (sha256 `440d24606d610858eb8c2ce2682678d0f983a4d71eac9b7822de869e71bf1a7f`) was copied to `ops/lib/scripts/bloat.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1). On 2026-11-13 one description string was reworded; no behavior changed.
+1. Port history: `Scripts/analyze_codex_session_bloat.py` (sha256 `440d24606d610858eb8c2ce2682678d0f983a4d71eac9b7822de869e71bf1a7f`) was copied to `ops/lib/scripts/bloat.py` on 2026-11-01 with 1 edit(s): parents[2] -> parents[4] (1). On 2026-11-13 one description string was reworded; no behavior changed. The tool now anchors at `Path(__file__).resolve().parents[3]` and uses the room's `logs/` for its inventory.
 2. Command line: `python3 -I -B ops/lib/scripts/bloat.py`. Options as the script declares them:
    - `--session`: Explicit session JSONL or JSONL backup to analyze.
    - `--latest`: Analyze the largest newest session under CODEX_HOME sessions.

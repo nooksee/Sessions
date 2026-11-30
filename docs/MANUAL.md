@@ -557,6 +557,7 @@ source of law.
 3. Route incoming payloads to `storage/intake/` and working cases to `storage/active/` (PoT 1.1.4; CONSTRAINTS C01). Keep the storage root clear of new loose files. Operational source and documentation use `ops/`, `tools/` and `docs/` (PoT 1.1.1-1.1.3). Existing state consumers remain only under the bounded holds in the map; no permanent storage-state exception is implied. Clones, extraction trees and intermediates use owned `var/tmp/` scratch (PoT 1.1.13; CONSTRAINTS C01). Promote required results before scratch closeout (PoT 1.2.9); the retention pass classifies existing material separately.
 4. A root file is a pointer, not a document.
 5. Every new script, binary, test or runbook gets a row in its registry under `docs/ops/registry/`.
+6. Every tool takes the room from its own place, never from the parent or by the room's folder name.
 
 For an authorized finished case, use `python3 -I -B ops/bin/pack pack` to
 file the whole case in private `archives/sessions/`. The one-line
