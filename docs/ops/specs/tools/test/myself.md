@@ -1,6 +1,6 @@
 # Technical Specification: tools/test/test_myself.py
 
-Test file: `Sessions/tools/test/test_myself.py`. Tool under test: `Sessions/ops/lib/scripts/myself.py`. Tool spec: `docs/ops/specs/scripts/myself.md`. Registry entry: `docs/ops/registry/test.md` (`TEST-21`). Spec written 2026-11-05 by Claudine Colbert with the W3 window change; the suite was ported earlier and had no test spec. Status: 102 tests (count measured 2026-11-07; 57 on 2026-11-05, and the suite grew past this spec's count before this change).
+Test file: `Sessions/tools/test/test_myself.py`. Tool under test: `Sessions/ops/lib/scripts/myself.py`. Tool spec: `docs/ops/specs/scripts/myself.md`. Registry entry: `docs/ops/registry/test.md` (`TEST-21`). Spec written 2026-11-05 by Claudine Colbert with the W3 window change. Status: 106 tests.
 
 ## Purpose
 Prove, on synthetic records only, that the self-check finds its caller from the native signal, compares it with the registry and fails closed on every unknown, and that its context-pressure leg reads the caller's own body through the gauge's reader and resolves a Claude window only from the gauge's reviewed table for the caller's own model.
@@ -8,7 +8,7 @@ Prove, on synthetic records only, that the self-check finds its caller from the 
 ## Invocation
 - Command, from the room root: `python3 -I -B tools/test/test_myself.py`
 - Required flags: none. Positional arguments: none (standard `unittest` arguments are accepted).
-- Expected exit behavior: `0` when all 102 tests pass; `1` when any fails or errors.
+- Expected exit behavior: `0` when all 106 tests pass; `1` when any fails or errors.
 
 ## Inputs
 - A `Fixture` per test: a synthetic room with a registry, roster and host bindings, a synthetic `/proc` tree for the caller's ancestry, a synthetic Codex or Claude body, a synthetic copy of the gauge's window table in the gauge spec's row form (`model=claude-fixture|window=1000|source=fixture table|observed=2026-08-09`), and a synthetic shared status-line record that the leg must ignore.
@@ -18,8 +18,8 @@ Prove, on synthetic records only, that the self-check finds its caller from the 
 - `unittest` progress and a summary line. Writes only inside each test's temporary directory.
 
 ## Invariants and failure modes
-93 tests in 7 classes, by the file's own count: `ResidentSelfCheckTests` 27, `HeldResidentTests` 8, `SharedGaugePressureTests` 16, `WindowTableTests` 6, `AutoMemoryTests` 12, `OrientationAfterIdeNoticesTests` 14, `CopilotCallerSignal` 10 (added 2026-11-11: a Copilot caller resolves only by its session variable with a Copilot ancestor and that session's in-use lock).
 - `ResidentSelfCheckTests`: caller identification from the native signal and ancestry, registry, roster and binding agreement, orientation claims, coverage and fail-closed exits.
+- Successor coverage uses the measured Codex opening row kinds and roles and varies the number of injected instructions. An agreeing or disagreeing founding claim is selected; multiple tagged opening user messages fail, later messages are ignored, and a tagged message with no parseable claim does not fall through. The first lineage capsule supplies older corroboration when the opening is untagged, including a mismatch when the older name disagrees. A capsule whose name cannot be read is undetermined and is never replaced by a later named capsule. A NUL row in the opening prevents comparison; after a native compaction with no capsule it leaves absence unknown. Both corrupt-row cases still fail body metrics. The result names the two identity legs.
 - `HeldResidentTests`: a registry-only resident held from the launcher: absent from the launcher passes; present in it, bound under another key, with non-private bindings, through a link, by alias, with a malformed collection or an unknown launcher value, it is a finding.
 - `SharedGaugePressureTests`: the context-pressure leg agrees with the gauge's reader on the same synthetic bodies: ordinary readings, sidechains, zero usage, compaction before and after a fresh reading, incomplete rows, reader failure and repeated runs.
 - `WindowTableTests` (W3, 2026-11-05):

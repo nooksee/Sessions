@@ -1002,6 +1002,149 @@ class LabelLegInMain(unittest.TestCase):
             _, out = self.o.run(self.row("codex"))
         self.assertIn("PyCharm label not on disk", out)
 
+class CodexFoundingOrientation(OfficeTest):
+    @staticmethod
+    def capsule(message, *, history=True):
+        payload = {"message": message}
+        if history:
+            payload["replacement_history"] = []
+        return {"type": "compacted", "payload": payload}
+
+    @staticmethod
+    def native_compaction(message=""):
+        return {"type": "compacted", "payload": {"message": message,
+                "replacement_history": [{"type": "message"}], "window_number": 1}}
+
+    def body(self, first, later="ordinary", *, legacy=(), row2=False, second=None, report=False,
+             injected=1, broken_tail=False):
+        office = self.office()
+        def message(role, text):
+            return {"type": "response_item", "payload": {"type": "message", "role": role,
+                    "content": [{"type": "output_text" if role == "assistant" else "input_text", "text": text}]}}
+        def event(kind):
+            return {"type": "event_msg", "payload": {"type": kind}}
+        # The default prefix reproduces the measured fifteen rows. The
+        # second tag and injection-count variants alter only their named seam.
+        rows = [{"type": "session_meta", "payload": {"id": SID, "cwd": office.room}},
+                event("task_started"), {"type": "response_item", "payload": {"type": "additional_tools"}},
+                *(message("developer", ORIENT) for _ in range(4)),
+                *(message("user", "# AGENTS.md instructions: invented provider text") for _ in range(injected)),
+                {"type": "world_state"}, {"type": "turn_context"}, event("thread_settings_applied"),
+                message("user", first)]
+        if second is not None:
+            rows.append(message("user", second))
+        rows += [event("item_completed"), event("item_completed"), message("assistant", "fixture reply"),
+                 message("user", later)]
+        if row2:
+            rows[1:1] = legacy[:1]
+            legacy = legacy[1:]
+        rows.extend(legacy)
+        body = office.base / "codex" / f"rollout-test-{SID}.jsonl"
+        body.write_text("".join(json.dumps(row) + "\n" for row in rows) + ("\x00\n" if broken_tail else ""),
+                        encoding="utf-8")
+        ident = office.jojo(provider="codex")
+        return office.run(ident) if report else office.mod.body_identity(ident)
+
+    def test_codex_agreeing_founding_orientation(self):
+        for injected in (0, 1, 2):
+            with self.subTest(injected=injected):
+                self.assertEqual(("JoJo Git", "orientation row"), self.body(
+                    ORIENT, legacy=(self.capsule("You are `Lead (Old Person)`."),), injected=injected,
+                ))
+
+    def test_codex_disagreeing_founding_orientation(self):
+        wrong = ORIENT.replace("JoJo Git", "Other Person")
+        self.assertEqual(("Other Person", "orientation row"),
+                         self.body(wrong, ORIENT, legacy=(self.capsule("You are `Lead (JoJo Git)`."),)))
+
+    def test_codex_reader_uses_the_capsule_writer_output(self):
+        office = self.office()
+        row = office.jojo(role="Fixture Reader", person="Avery Example", provider="codex")
+        registry = office.base / "registry.json"
+        registry.write_text(json.dumps({"identities": [row]}), encoding="utf-8")
+        capsule = load(SCRIPT.with_name("capsule.py"), "capsule_writer_under_test")
+        text = capsule.build_capsule(office.base / "logs", Path(office.room), key=row["key"], registry=registry)
+        self.assertNotIn("single lowercase word ready", text)
+        self.assertEqual((row["person"], "orientation row"), self.body(text))
+
+    def test_codex_later_orientation_is_not_a_claim(self):
+        self.assertEqual((None, "no lineage capsule found"), self.body("ordinary", ORIENT))
+
+    def test_codex_unparseable_founding_orientation_is_not_absence(self):
+        self.assertEqual((None, "orientation row"),
+                         self.body("<session_clinic_orientation>\nNo identity.", ORIENT,
+                                   legacy=(self.capsule("You are `Lead (JoJo Git)`."),)))
+
+    def test_two_tags_before_first_reply_are_a_reported_mismatch(self):
+        code, out = self.body(ORIENT, second=ORIENT, report=True)
+        self.assertEqual(1, code)
+        self.assertIn("MISMATCH  jojo-git: body identity disagreement: multiple tagged user messages", out)
+
+    def test_seven_legacy_names_and_the_fallback_mismatch_still_read(self):
+        cases = (("Ada Vale", True, True, False), ("Bea Reed", True, True, False),
+                 ("Cal Moon", True, True, False), ("Other Person", True, True, False),
+                 ("Dee Holt", False, True, False), ("Eli Ray", False, True, True),
+                 ("Flo Snow", False, False, True))
+        for name, canonical, history, row2 in cases:
+            text = (f"LINEAGE MEMORY\nYou are `Lead ({name})`." if canonical else
+                    f"You are {name.upper()}, the continuing resident.")
+            with self.subTest(name=name):
+                legacy = (self.capsule(text, history=history), self.native_compaction())
+                self.assertEqual((name, "lineage capsule"), self.body("ordinary", ORIENT, legacy=legacy, row2=row2))
+        code, out = self.body("ordinary", legacy=(self.capsule("You are `Lead (Other Person)`."),), report=True)
+        self.assertEqual(1, code)
+        self.assertIn("MISMATCH  jojo-git: body says 'Other Person' (lineage capsule)", out)
+
+    def test_non_capsule_rows_report_no_lineage_capsule(self):
+        text = "You are `Lead (Other Person)`."
+        carries_history = self.capsule(text)
+        carries_history["payload"]["replacement_history"] = [{"type": "message"}]
+        cases = (carries_history, self.native_compaction(), self.capsule(""))
+        for row in cases:
+            with self.subTest(discard=row):
+                self.assertEqual((None, "no lineage capsule found"), self.body("ordinary", legacy=(row,)))
+
+    def test_neither_form_is_a_capsule_without_a_readable_name(self):
+        unread = self.capsule("LINEAGE MEMORY without a name")
+        later = self.capsule("You are `Lead (Other Person)`.")
+        result = self.body("ordinary", legacy=(unread, later), row2=True)
+        self.assertEqual((None, "lineage capsule whose name is not read"), result)
+        _, out = self.body("ordinary", legacy=(unread, later), report=True, row2=True)
+        self.assertIn("lineage capsule whose name is not read", out)
+        self.assertNotIn("no lineage capsule found", out)
+        self.assertNotIn("body says", out)
+        self.assertNotIn("not rotated", out)
+
+    def test_neither_source_present_stays_distinct_from_a_capsule_without_a_name(self):
+        _, out = self.body("ordinary", legacy=(self.native_compaction(),), report=True)
+        self.assertIn("no lineage capsule found", out)
+        self.assertNotIn("lineage capsule whose name is not read", out)
+        self.assertNotIn("body says", out)
+        self.assertNotIn("not rotated", out)
+
+    def test_native_compaction_before_a_recognized_capsule_is_passed_over(self):
+        legacy = (self.native_compaction(), self.capsule("You are `Lead (JoJo Git)`."))
+        self.assertEqual(("JoJo Git", "lineage capsule"), self.body("ordinary", legacy=legacy))
+
+    def test_native_compaction_and_malformed_row_leave_absence_unknown(self):
+        legacy = (self.native_compaction(),)
+        self.assertEqual((None, "unparseable body row; orientation absence is unknown"),
+                         self.body("ordinary", legacy=legacy, broken_tail=True))
+        _, out = self.body("ordinary", legacy=legacy, broken_tail=True, report=True)
+        self.assertIn("orientation absence is unknown", out)
+        self.assertNotIn("no lineage capsule found", out)
+        self.assertNotIn("lineage capsule whose name is not read", out)
+        self.assertNotIn("body says", out)
+
+    def test_message_only_capsule_shape_accepts_either_label_form(self):
+        for text in ("You are `Lead (JoJo Git)`.", "You are JOJO GIT, the resident."):
+            with self.subTest(text=text):
+                label = "JoJo Git" if "`" in text else "Jojo Git"
+                self.assertEqual((label, "lineage capsule"), self.body(
+                    "ordinary", legacy=(self.capsule(text, history=False),), row2=True,
+                ))
+
+
 class OrientationRowsAfterIdeNotices(OfficeTest):
     """A row counts only when the tag begins it, after any leading IDE notices. Every row here is synthetic."""
 
@@ -1082,6 +1225,16 @@ class OrientationRowsAfterIdeNotices(OfficeTest):
         older = "<session_clinic_orientation>\nYou are RIGHT PERSON, the resident.\n</session_clinic_orientation>"
         wrong = "<ide_selection>You are WRONG PERSON, the donor.\n</ide_selection>"
         self.assertEqual(self.claude_body(self.office(), wrong + older), ("Right Person", "orientation row"))
+
+    def test_claude_reader_uses_the_capsule_writer_output_as_its_latest_claim(self):
+        office = self.office()
+        row = office.jojo(role="Fixture Reader", person="Avery Example", provider="claude")
+        registry = office.base / "registry.json"
+        registry.write_text(json.dumps({"identities": [row]}), encoding="utf-8")
+        capsule = load(SCRIPT.with_name("capsule.py"), "claude_capsule_writer_under_test")
+        text = capsule.build_capsule(office.base / "logs", Path(office.room), key=row["key"], registry=registry)
+        self.assertIn("write nothing. Reply with the single lowercase word ready and nothing else.", text)
+        self.assertEqual((row["person"], "orientation row"), self.claude_body(office, ORIENT, text, "later prose"))
 
     def test_the_copilot_reader(self):
         for content in self.COUNTED:

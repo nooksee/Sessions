@@ -8,7 +8,7 @@ Ported legacy tool. Its own docstring opens: "Verify that every resident's ident
 
 ## Mechanics and Sequencing
 
-1. Behavior is the legacy script's, unchanged: `Scripts/check_identity_lock.py` (sha256 `f1b3c5cf1e67a5ebfc0f3d38a401bbf448f49f15b2d13a98bf38dcdd1d8ce896`) was copied to `ops/lib/scripts/identity.py` on 2026-11-01 with 1 edit(s): parents[1] -> parents[3] (1).
+1. Port provenance: `Scripts/check_identity_lock.py` (sha256 `f1b3c5cf1e67a5ebfc0f3d38a401bbf448f49f15b2d13a98bf38dcdd1d8ce896`) was copied to `ops/lib/scripts/identity.py` on 2026-11-01, changing its root anchor. The body corroboration rule below is current.
 2. Command line: `python3 -I -B ops/lib/scripts/identity.py`. Options as the script declares them:
    - `--quiet`: print only problems
 3. Reads and writes: as the docstring states (2716 characters; the first paragraph is quoted above and the rest remains in the script). The port added no read and no write.
@@ -26,6 +26,10 @@ Ported legacy tool. Its own docstring opens: "Verify that every resident's ident
 ## What counts as an orientation row
 
 A row counts as an orientation row only when `<session_clinic_orientation>` begins the row's own message content. A message typed in the GUI while a file is open begins with an IDE notice, so leading `<ide_opened_file>` and `<ide_selection>` blocks, those two by name, are passed over first, and the text after them is what the identity is read from. Nothing else is passed over: other leading text, a cross-session wrapper or a tool result leaves the row uncounted, as does a tag quoted later in the message or inside a notice. A row whose notices were passed over also goes uncounted when a notice's closing tag stands after them, since that means the first closing tag was quoted text. The tools `identity.py` and `myself.py` each hold this rule, and `test_identity.py` compares the two on one table.
+
+For Codex, consider `response_item` message payloads with role `user` only until the first message payload with role `assistant`. An opening user message counts only when its first `input_text` content block begins with the tag under the rule above. Untagged injected instructions, developer and other metadata rows are passed over; event copies do not add claims. Two or more tagged opening messages are a mismatch, even with identical names. A malformed row in the opening prevents the comparison; a tagged row with an unparseable name does not count as absence and cannot fall through to older evidence.
+
+With no tagged opening message, the first `compacted` row with a non-empty message and an empty or absent `replacement_history` is the lineage capsule. Native compactions with an empty message are passed over. If no capsule has that shape in a readable body, the report says `no lineage capsule found`; a malformed body row leaves that absence unknown. Either the canonical `You are` label or older all-capitals prose can supply the name, independent of the presence of the history field. When neither form matches, the report says `lineage capsule whose name is not read`; it does not substitute a later capsule or claim absence, agreement, mismatch or rotation history. A wrong readable name remains a mismatch. Claude still uses its latest tagged user message. The body name corroborates identity and does not set the label. `myself.py` uses this same Codex row selector and applies its own body comparison.
 
 ## Two reports that change no count
 
