@@ -36,11 +36,11 @@ Before the room's move, the tools that read a resident's body learn the Codex su
 
 ## Results
 
-- Closed: 2026-12-02T18:07:04Z
+- Closed: 2026-12-03T16:56:50Z
 - Contractor: joe-codex
 - Paths changed: 13
 - Deviations: 2
-- Tree: tree 34536a776eddb42046f05daca430ec2e0c3fd4e6
+- Tree: tree 35d13996525e10622479249f6f296bb0867fd5d3
 - Gate: exit 0 in 1 s: tools/test/test_alerts.py
 - Gate: exit 0 in 0 s: tools/test/test_alerts_arity.py
 - Gate: exit 0 in 0 s: tools/test/test_anchor.py
@@ -48,20 +48,20 @@ Before the room's move, the tools that read a resident's body learn the Codex su
 - Gate: exit 0 in 0 s: tools/test/test_bloat.py
 - Gate: exit 0 in 0 s: tools/test/test_capsule.py
 - Gate: exit 0 in 0 s: tools/test/test_chamber.py
-- Gate: exit 0 in 11 s: tools/test/test_closeout.py
+- Gate: exit 0 in 12 s: tools/test/test_closeout.py
 - Gate: exit 0 in 0 s: tools/test/test_condense.py
 - Gate: exit 0 in 0 s: tools/test/test_conflicts.py
 - Gate: exit 0 in 1 s: tools/test/test_constitution.py
-- Gate: exit 0 in 1 s: tools/test/test_custody.py
+- Gate: exit 0 in 2 s: tools/test/test_custody.py
 - Gate: exit 0 in 0 s: tools/test/test_dossier.py
 - Gate: exit 0 in 0 s: tools/test/test_elide.py
 - Gate: exit 0 in 0 s: tools/test/test_estimate.py
 - Gate: exit 0 in 0 s: tools/test/test_filing.py
 - Gate: exit 0 in 0 s: tools/test/test_fingerprint.py
 - Gate: exit 0 in 0 s: tools/test/test_gate.py
-- Gate: exit 0 in 3 s: tools/test/test_gauge.py
+- Gate: exit 0 in 4 s: tools/test/test_gauge.py
 - Gate: exit 0 in 0 s: tools/test/test_history.py
-- Gate: exit 0 in 2 s: tools/test/test_identity.py
+- Gate: exit 0 in 3 s: tools/test/test_identity.py
 - Gate: exit 0 in 0 s: tools/test/test_identity_held.py
 - Gate: exit 0 in 0 s: tools/test/test_images.py
 - Gate: exit 0 in 0 s: tools/test/test_inventory.py
@@ -69,19 +69,19 @@ Before the room's move, the tools that read a resident's body learn the Codex su
 - Gate: exit 0 in 0 s: tools/test/test_janitor.py
 - Gate: exit 0 in 0 s: tools/test/test_limits.py
 - Gate: exit 0 in 0 s: tools/test/test_media.py
-- Gate: exit 0 in 9 s: tools/test/test_mind.py
+- Gate: exit 0 in 10 s: tools/test/test_mind.py
 - Gate: exit 0 in 0 s: tools/test/test_miner.py
-- Gate: exit 0 in 1 s: tools/test/test_myself.py
-- Gate: exit 0 in 0 s: tools/test/test_name_counts.py
+- Gate: exit 0 in 2 s: tools/test/test_myself.py
+- Gate: exit 0 in 1 s: tools/test/test_name_counts.py
 - Gate: exit 0 in 3 s: tools/test/test_notice.py
-- Gate: exit 0 in 2 s: tools/test/test_open.py
+- Gate: exit 0 in 3 s: tools/test/test_open.py
 - Gate: exit 0 in 0 s: tools/test/test_pack.py
-- Gate: exit 0 in 42 s: tools/test/test_packet.py
-- Gate: exit 0 in 2 s: tools/test/test_prepare.py
+- Gate: exit 0 in 48 s: tools/test/test_packet.py
+- Gate: exit 0 in 3 s: tools/test/test_prepare.py
 - Gate: exit 0 in 0 s: tools/test/test_pressure.py
 - Gate: exit 0 in 0 s: tools/test/test_prime.py
 - Gate: exit 0 in 0 s: tools/test/test_pycharm.py
-- Gate: exit 0 in 10 s: tools/test/test_redact.py
+- Gate: exit 0 in 9 s: tools/test/test_redact.py
 - Gate: exit 0 in 0 s: tools/test/test_reid.py
 - Gate: exit 0 in 0 s: tools/test/test_resources.py
 - Gate: exit 0 in 0 s: tools/test/test_retention.py
@@ -104,15 +104,15 @@ Before the room's move, the tools that read a resident's body learn the Codex su
 
 ## Narrative
 
-F3 preserves both resolved room paths, refuses a full session-identifier shape in either before output, and leaves the remaining text filtered; F4 keeps an unread first legacy capsule and catches M10. F5 restores the tool-relative root and canon-file existence assertions without changing the patched-root builds: all eleven capsule tests pass, M22 fails the root assertion, and M24 fails the canon-file assertion. The dated export passed all 60 gates. The design preflight was present, this round adds four test lines, and no viable structural fix in this round was deferred. The round-one self-check baseline invocation used system scratch; the round-one identity baseline invocation used system scratch. Round four incurred no additional deviations or live acts.
+F1 uses the first user message after the ordered context and settings markers as the only possible founding claim; injected tags are skipped, later tags cannot found a claim, and tags outside the measured form are informational while lineage remains available. F2 separates resolved absence from incomplete evidence; malformed bodies and unnamed lineage still leave comparison incomplete. Three focused regressions fail on the prior tree and pass here, and the shared self-check confirms that a later tag does not change the result. The room-path refusals, first unread capsule rule and restored root and canon assertions remain unchanged. The design preflight was present, enforcement stays in the shared selector and identity report, and no viable structural fix was deferred. The round-one self-check baseline invocation used system scratch; the round-one identity baseline invocation used system scratch; round five incurred no additional deviations or live acts.
 
 ## Audit
 
 - Verdict: PASS
 - Auditor: claude-bernard
-- Audited: 2026-12-03T06:07:36Z
-- Tree: tree 34536a776eddb42046f05daca430ec2e0c3fd4e6
+- Audited: 2026-12-03T17:10:49Z
+- Tree: tree 35d13996525e10622479249f6f296bb0867fd5d3
 
 ## Audit note
 
-PASS, round 4. Tree 34536a776edd on commit 544c566d3165: 13 paths, 0 outside scope. The change since round 3 read whole: four lines added to tools/test/test_capsule.py and nothing else (delta digest 6787c2dc; full diff digest 99e8f0d8). F5 is closed: test_room_canon_and_no_retired_instructions again asserts that ROOT is the tool's resolved path, parents 3, and that every CANON_FILES entry exists there, both computed from the tool's own path. The gate passes 60 of 60 on an export at a path holding the tree mark. Mutants: 25 of 25 caught, control clean; M22 and M24 now fail test_capsule. Round 3 also dropped DP-SES-0024's INVENTORY assertion; a mutant naming another inventory folder still fails test_capsule (the CLI output test), on round 4 as on round 2, so it leaves no gap. identity.py, myself.py and capsule.py are byte-equal to round 3, so the round-3 real-store table stands for this tree, inferred and not re-measured: named 7 to 7; capsule without name 5 to 1; no capsule 3 to 6; unknown 0 to 1; parity on all 15. No finding. Nit carried by the Integrator: dates inside other quoted paths.
+PASS, round 5. Tree 35d13996525e on commit 544c566d3165: 13 paths, 0 outside scope. The change since round 4 read whole (delta digest fd63fe53; full diff digest 1abfba5f). F1 is closed: only the first user message after turn_context then thread_settings_applied, before the first reply, can found a claim; a later tag never does. F2 is closed: resolved absence prints as information, incomplete 0, exit 0; unknown absence and an unread capsule stay incomplete, and a Claude body with a broken row and no tag now reads absence unknown. Decision 1 meets the objective: fewer claims, never more, and an opening outside the form names no person. Six round 5 tests fail on round 4 code and pass here. Gate 60 of 60 on an export at a path holding the tree mark. Mutants: 35 of 37 caught, control clean; 12 new ones undo F1, F2 and the decision. One is equivalent. One survives, a nit: the outside-form line printed in the measured form changes no count, name or exit. Real store remeasured: every class equals round 4. Codex, 15 bodies: named 7 (6 agree, 1 differs), unread 1, no capsule 6, unknown 1; myself agrees on 15. 7 open in the measured form, 8 do not, none tagged; no outside-form line. Claude, 14 unchanged. Nit for the Integrator: myself.py does not show the outside-form line.

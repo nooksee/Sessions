@@ -43,8 +43,8 @@ The body and label legs are checked as for any resident of the provider. Any
 other value of "launcher" is a mismatch, never ignored, and so is "held" on a
 Copilot or unknown-provider row or with a session id that is not a string.
 
-Read-only. Exit 0 when everything agrees and every leg was compared; 1 on any
-mismatch or any leg that could not be compared.
+Read-only. Exit 0 when the legs agree or record resolved absence; 1 on any
+mismatch or any leg that could not be resolved.
 """
 from __future__ import annotations
 
@@ -125,10 +125,15 @@ class CodexCorroboration:
     ABSENT = "no lineage capsule found"
     ABSENCE_UNKNOWN = "unparseable body row; orientation absence is unknown"
     UNREAD = "lineage capsule whose name is not read"
+    OUTSIDE_FORM = "tagged opening message outside the measured opening form; not counted"
 
     def __init__(self):
         self.opening = True
         self.damaged = False
+        self.saw_turn_context = False
+        self.measured_opening = False
+        self.saw_founding_user = False
+        self.tagged_before_markers = False
         self.tagged = 0
         self.founding = (None, None)
         self.lineage = (None, None)
@@ -137,10 +142,15 @@ class CodexCorroboration:
         if row is None:
             self.damaged |= self.opening
             return
+        kind = row.get("type")
+        if self.opening and kind == "turn_context":
+            self.saw_turn_context = True
         payload = row.get("payload")
         if not isinstance(payload, dict):
             return
-        kind = row.get("type")
+        if (self.opening and self.saw_turn_context and kind == "event_msg"
+                and payload.get("type") == "thread_settings_applied"):
+            self.measured_opening = True
         if self.opening and kind == "response_item" and payload.get("type") == "message":
             role = payload.get("role")
             if role == "assistant":
@@ -148,13 +158,17 @@ class CodexCorroboration:
             elif role == "user":
                 content = payload.get("content")
                 first = content[0] if isinstance(content, list) and content else None
-                if isinstance(first, dict) and first.get("type") == "input_text":
-                    text = orientation_text(first.get("text"))
+                text = (orientation_text(first.get("text"))
+                        if isinstance(first, dict) and first.get("type") == "input_text" else None)
+                if not self.measured_opening:
+                    self.tagged_before_markers |= text is not None
+                else:
                     if text is not None:
                         self.tagged += 1
-                        if self.tagged == 1:
+                        if not self.saw_founding_user:
                             self.founding = (number, text)
-        if kind == "compacted" and not self.tagged and self.lineage[0] is None:
+                    self.saw_founding_user = True
+        if kind == "compacted" and self.founding[0] is None and self.lineage[0] is None:
             message = payload.get("message")
             if isinstance(message, str) and message and payload.get("replacement_history", []) == []:
                 self.lineage = (number, lineage_label(message))
@@ -164,7 +178,7 @@ class CodexCorroboration:
             return self.MULTIPLE, *self.founding
         if self.damaged:
             return self.DAMAGED, None, None
-        if self.tagged:
+        if self.founding[0] is not None:
             return "orientation row", *self.founding
         if self.lineage[0] is not None:
             source = "lineage capsule" if self.lineage[1] is not None else self.UNREAD
@@ -172,8 +186,8 @@ class CodexCorroboration:
         return self.ABSENT, None, None
 
 
-def body_identity(ident: dict) -> tuple[str | None, str]:
-    """The name the resident itself will read on wake, and where it came from."""
+def body_identity(ident: dict) -> tuple[str | None, str] | tuple[str | None, str, str]:
+    """Return the name, its source and an optional informational notice."""
     sid = ident["session_id"]
     if ident["provider"] == "claude":
         hits = list(CLAUDE_PROJECTS.glob(f"*/{sid}.jsonl"))
@@ -189,12 +203,19 @@ def body_identity(ident: dict) -> tuple[str | None, str]:
         # wrong answer, so this reads the row's own message content and requires
         # the tag to begin it, after any leading IDE notices (orientation_text).
         found = None
+        malformed = False
         for line in hits[0].read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
             try:
                 row = json.loads(line)
             except json.JSONDecodeError:
+                malformed = True
                 continue
-            if not isinstance(row, dict) or row.get("type") != "user":
+            if not isinstance(row, dict):
+                malformed = True
+                continue
+            if row.get("type") != "user":
                 continue
             message = row.get("message")
             text = orientation_text(message.get("content") if isinstance(message, dict) else None)
@@ -202,7 +223,7 @@ def body_identity(ident: dict) -> tuple[str | None, str]:
                 continue
             found = text
         if found is None:
-            return None, "no orientation row"
+            return None, CodexCorroboration.ABSENCE_UNKNOWN if malformed else "no orientation row"
         return orientation_person(found), "orientation row"
 
     if ident["provider"] != "codex":
@@ -232,13 +253,16 @@ def body_identity(ident: dict) -> tuple[str | None, str]:
     except (OSError, UnicodeError):
         return None, "body could not be read"
     source, _, evidence = corroboration.selection()
+    name = None
     if source == "orientation row":
-        return orientation_person(evidence), source
-    if source == "lineage capsule":
-        return evidence[1], source
-    if source == corroboration.ABSENT and malformed:
-        return None, corroboration.ABSENCE_UNKNOWN
-    return None, source
+        name = orientation_person(evidence)
+    elif source == "lineage capsule":
+        name = evidence[1]
+    elif source == corroboration.ABSENT and malformed:
+        source = corroboration.ABSENCE_UNKNOWN
+    if corroboration.tagged_before_markers and not corroboration.measured_opening:
+        return name, source, corroboration.OUTSIDE_FORM
+    return name, source
 
 
 def orientation_person(text: str) -> str | None:
@@ -703,6 +727,7 @@ def main() -> int:
         key = ident["key"]
         want = expected_display(ident)
         notes: list[str] = []
+        information: list[str] = []
 
         held = ident.get("launcher") == "held"
         if "launcher" in ident and not held:
@@ -792,14 +817,15 @@ def main() -> int:
                     f"is {room!r} -- Agent Dock lists it in the wrong window "
                     f"and it loads that folder's instructions")
         else:
-            name, source = ((None, "session_id is not a string") if bad_session
-                            else body_identity(ident))
+            name, source, *notices = ((None, "session_id is not a string") if bad_session
+                                      else body_identity(ident))
+            information.extend(notices)
         if source == CodexCorroboration.MULTIPLE:
             problems.append(f"{key}: body identity disagreement: {source}")
         elif source == CodexCorroboration.ABSENT:
-            notes.append("body identity: no orientation found; no lineage capsule found")
+            information.append("body identity: no orientation found; no lineage capsule found")
         elif name is None and not copilot and source == "no orientation row":
-            notes.append("body identity: no orientation found")
+            information.append("body identity: no orientation found")
         elif name is None:
             notes.append(f"body identity unreadable ({source})")
         elif name.lower() != ident["person"].lower():
@@ -855,6 +881,8 @@ def main() -> int:
             print(f"  {mark} {key:26s} {want}"
                   + ("   [held from launcher]" if held else "")
                   + ("   [label from the body's title row]" if key in from_body else ""))
+            for line in information:
+                print(f"        {line}")
             for n in notes:
                 print(f"        {n}")
 

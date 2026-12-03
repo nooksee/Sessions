@@ -726,6 +726,7 @@ class ResidentSelfCheckTests(unittest.TestCase):
         rows[2]["payload"]["content"][0]["text"] = (
             "<session_clinic_orientation>\nYou are `Wrong Role (Wrong Person)`."
         )
+        rows[2:2] = [{"type": "turn_context"}, {"type": "event_msg", "payload": {"type": "thread_settings_applied"}}]
         fixture.body.write_text("".join(json_line(row) for row in rows), encoding="utf-8")
         report = fixture.run()
         self.assertEqual(1, report.exit_code)
@@ -784,11 +785,14 @@ class ResidentSelfCheckTests(unittest.TestCase):
         self.assertIn("Wrong Person", report.legs[5].detail)
 
     def test_codex_later_orientation_is_not_a_claim(self) -> None:
-        report = self.founding_report(
-            "An ordinary opening", "<session_clinic_orientation>\nYou are `Other (Other Person)`."
-        )
-        self.assertEqual(0, report.exit_code, check_myself.render(report))
-        self.assertEqual("no-orientation", report.legs[5].status)
+        tag = "<session_clinic_orientation>\nYou are `Other (Other Person)`."
+        for placement in ({"second": tag}, {"later": tag}):
+            with self.subTest(placement=placement):
+                report = self.founding_report("An ordinary opening", **placement)
+                output = check_myself.render(report)
+                self.assertEqual(0, report.exit_code, output)
+                self.assertEqual("no-orientation", report.legs[5].status)
+                self.assertIn("result: PASS; identity: caller identity + identity registry", output)
 
     def test_capsule_with_no_readable_name_is_unresolved_not_absent_or_mismatched(self) -> None:
         report = self.founding_report("ordinary", legacy="LINEAGE MEMORY without a name")

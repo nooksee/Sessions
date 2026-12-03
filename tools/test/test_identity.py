@@ -1016,7 +1016,8 @@ class CodexFoundingOrientation(OfficeTest):
                 "replacement_history": [{"type": "message"}], "window_number": 1}}
 
     def body(self, first, later="ordinary", *, legacy=(), row2=False, second=None, report=False,
-             injected=1, broken_tail=False):
+             injected=1, injected_text="# AGENTS.md instructions: invented provider text",
+             markers=("turn_context", "thread_settings_applied"), broken_opening=False, broken_tail=False):
         office = self.office()
         def message(role, text):
             return {"type": "response_item", "payload": {"type": "message", "role": role,
@@ -1028,9 +1029,12 @@ class CodexFoundingOrientation(OfficeTest):
         rows = [{"type": "session_meta", "payload": {"id": SID, "cwd": office.room}},
                 event("task_started"), {"type": "response_item", "payload": {"type": "additional_tools"}},
                 *(message("developer", ORIENT) for _ in range(4)),
-                *(message("user", "# AGENTS.md instructions: invented provider text") for _ in range(injected)),
-                {"type": "world_state"}, {"type": "turn_context"}, event("thread_settings_applied"),
+                *(message("user", injected_text) for _ in range(injected)),
+                {"type": "world_state"},
+                *({"type": marker} if marker == "turn_context" else event(marker) for marker in markers),
                 message("user", first)]
+        if broken_opening:
+            rows.insert(1, None)
         if second is not None:
             rows.append(message("user", second))
         rows += [event("item_completed"), event("item_completed"), message("assistant", "fixture reply"),
@@ -1043,7 +1047,13 @@ class CodexFoundingOrientation(OfficeTest):
         body.write_text("".join(json.dumps(row) + "\n" for row in rows) + ("\x00\n" if broken_tail else ""),
                         encoding="utf-8")
         ident = office.jojo(provider="codex")
-        return office.run(ident) if report else office.mod.body_identity(ident)
+        if not report:
+            return office.mod.body_identity(ident)[:2]
+        label = office.mod.expected_display(ident)
+        office.roster["residents"].append({"key": ident["key"], "display_name": label})
+        office.bindings["residents"].append({"key": ident["key"], "session_id": SID})
+        office.mod.acp_titles = lambda: {SID: label}
+        return office.run(ident)
 
     def test_codex_agreeing_founding_orientation(self):
         for injected in (0, 1, 2):
@@ -1069,6 +1079,37 @@ class CodexFoundingOrientation(OfficeTest):
 
     def test_codex_later_orientation_is_not_a_claim(self):
         self.assertEqual((None, "no lineage capsule found"), self.body("ordinary", ORIENT))
+
+    def test_codex_second_user_before_first_reply_cannot_found_an_orientation(self):
+        self.assertEqual((None, "no lineage capsule found"), self.body("ordinary", second=ORIENT))
+        legacy = (self.capsule("You are `Lead (Earlier Person)`."),)
+        self.assertEqual(("Earlier Person", "lineage capsule"),
+                         self.body("ordinary", second=ORIENT, legacy=legacy))
+
+    def test_codex_injected_tags_do_not_count(self):
+        injected = ORIENT.replace("JoJo Git", "Injected Person")
+        self.assertEqual(("JoJo Git", "orientation row"), self.body(ORIENT, injected=2, injected_text=injected))
+        self.assertEqual((None, "no lineage capsule found"), self.body("ordinary", injected_text=injected))
+
+    def test_unmeasured_opening_tags_are_informational_and_preserve_lineage(self):
+        legacy = (self.capsule("You are `Lead (JoJo Git)`."),)
+        wrong = ORIENT.replace("JoJo Git", "Other Person")
+        for markers in ((), ("turn_context",), ("thread_settings_applied",),
+                        ("thread_settings_applied", "turn_context")):
+            with self.subTest(markers=markers):
+                self.assertEqual(("JoJo Git", "lineage capsule"),
+                                 self.body(wrong, second=wrong, legacy=legacy, row2=True, markers=markers))
+                code, out = self.body(wrong, second=wrong, legacy=legacy, row2=True, markers=markers, report=True)
+                self.assertEqual(0, code, out)
+                self.assertIn("incomplete: 0", out)
+                self.assertIn("tagged opening message outside the measured opening form; not counted", out)
+                self.assertNotIn("Other Person", out)
+        self.assertEqual((None, "no lineage capsule found"), self.body(wrong, markers=()))
+
+    def test_codex_damaged_opening_remains_unresolved(self):
+        code, out = self.body(ORIENT, broken_opening=True, report=True)
+        self.assert_incomplete(out, code, "unparseable row before the first assistant reply")
+        self.assertIn("incomplete: 1", out)
 
     def test_codex_unparseable_founding_orientation_is_not_absence(self):
         self.assertEqual((None, "orientation row"),
@@ -1109,15 +1150,18 @@ class CodexFoundingOrientation(OfficeTest):
         later = self.capsule("You are `Lead (Other Person)`.")
         result = self.body("ordinary", legacy=(unread, later), row2=True)
         self.assertEqual((None, "lineage capsule whose name is not read"), result)
-        _, out = self.body("ordinary", legacy=(unread, later), report=True, row2=True)
-        self.assertIn("lineage capsule whose name is not read", out)
+        code, out = self.body("ordinary", legacy=(unread, later), report=True, row2=True)
+        self.assert_incomplete(out, code, "lineage capsule whose name is not read")
+        self.assertIn("incomplete: 1", out)
         self.assertNotIn("no lineage capsule found", out)
         self.assertNotIn("body says", out)
         self.assertNotIn("not rotated", out)
 
     def test_neither_source_present_stays_distinct_from_a_capsule_without_a_name(self):
-        _, out = self.body("ordinary", legacy=(self.native_compaction(),), report=True)
-        self.assertIn("no lineage capsule found", out)
+        code, out = self.body("ordinary", legacy=(self.native_compaction(),), report=True)
+        self.assertEqual(0, code, out)
+        self.assertIn("incomplete: 0", out)
+        self.assertIn("body identity: no orientation found; no lineage capsule found", out)
         self.assertNotIn("lineage capsule whose name is not read", out)
         self.assertNotIn("body says", out)
         self.assertNotIn("not rotated", out)
@@ -1130,8 +1174,9 @@ class CodexFoundingOrientation(OfficeTest):
         legacy = (self.native_compaction(),)
         self.assertEqual((None, "unparseable body row; orientation absence is unknown"),
                          self.body("ordinary", legacy=legacy, broken_tail=True))
-        _, out = self.body("ordinary", legacy=legacy, broken_tail=True, report=True)
-        self.assertIn("orientation absence is unknown", out)
+        code, out = self.body("ordinary", legacy=legacy, broken_tail=True, report=True)
+        self.assert_incomplete(out, code, "orientation absence is unknown")
+        self.assertIn("incomplete: 1", out)
         self.assertNotIn("no lineage capsule found", out)
         self.assertNotIn("lineage capsule whose name is not read", out)
         self.assertNotIn("body says", out)
@@ -1220,6 +1265,24 @@ class OrientationRowsAfterIdeNotices(OfficeTest):
         for content in self.NOT_COUNTED + ([{"type": "tool_result", "content": ORIENT}],):
             with self.subTest(content):
                 self.assertEqual(self.claude_body(self.office(), content), (None, "no orientation row"))
+
+    def test_claude_resolved_absence_is_informational(self):
+        office = self.office()
+        self.claude_body(office, "ordinary")
+        ident = office.jojo(provider="claude")
+        label = office.mod.expected_display(ident)
+        office.roster["residents"].append({"key": ident["key"], "display_name": label})
+        office.bindings["residents"].append({"key": ident["key"], "session_id": SID})
+        with mock.patch.object(office.mod, "pycharm_titles", return_value={SID: label}):
+            code, out = office.run(ident)
+            with (office.base / "claude" / "fixture" / f"{SID}.jsonl").open("a", encoding="utf-8") as fixture:
+                fixture.write("\x00\n")
+            damaged_code, damaged_out = office.run(ident)
+        self.assertEqual(0, code, out)
+        self.assertIn("incomplete: 0", out)
+        self.assertIn("body identity: no orientation found\n", out)
+        self.assert_incomplete(damaged_out, damaged_code, "unparseable body row; orientation absence is unknown")
+        self.assertIn("incomplete: 1", damaged_out)
 
     def test_the_claude_reader_takes_the_older_form_from_the_tag_only(self):
         older = "<session_clinic_orientation>\nYou are RIGHT PERSON, the resident.\n</session_clinic_orientation>"
