@@ -46,6 +46,7 @@ AUTO_MEMORY_KEY = "autoMemoryEnabled"
 ROOM_SETTINGS = (".claude/settings.local.json", ".claude/settings.json")   # the room's own scopes, local over project
 SETTINGS_LIMIT = 65_536
 GAUGE_PATH = Path(__file__).resolve().with_name("gauge.py")
+IDENTITY_PATH = Path(__file__).resolve().with_name("identity.py")
 LIMIT_TEXT = (
     "This tool rules out only the known identity, coverage, context-pressure, "
     "native-body, compaction-count, and timestamp-cluster failure classes "
@@ -107,7 +108,7 @@ class Report:
         detail: str,
         *surfaces: str,
     ) -> None:
-        if status not in {"pass", "finding", "undetermined"}:
+        if status not in {"pass", "finding", "undetermined", "no-orientation"}:
             raise ValueError(f"unsupported leg status: {status}")
         self.legs.append(Leg(name, status, detail, tuple(surfaces)))
 
@@ -150,6 +151,7 @@ class BodyAnalysis:
     identity_claims: list[BodyIdentityClaim] = field(default_factory=list)
     latest_identity_line: int | None = None
     latest_identity_claim: BodyIdentityClaim | None = None
+    identity_issue: tuple[str, str] | None = None
     native_session_id: str | None = None
     native_cwd: str | None = None
     context_tokens: int | None = None
@@ -465,7 +467,7 @@ def _display_claim(text: object, line_number: int) -> BodyIdentityClaim | None:
     if match is None:
         return None
     return BodyIdentityClaim(
-        kind="lineage capsule",
+        kind="session-clinic orientation",
         line_number=line_number,
         role=" ".join(match.group(1).split()),
         person=" ".join(match.group(2).split()),
@@ -583,6 +585,18 @@ def _record_message_timestamp(analysis: BodyAnalysis, row: dict[str, Any]) -> No
         analysis.missing_message_timestamps += 1
 
 
+def _record_orientation(analysis: BodyAnalysis, content: object, line_number: int) -> None:
+    orientation = _orientation_text(content)
+    if orientation is None:
+        return
+    analysis.identity_rows_seen += 1
+    analysis.latest_identity_line = line_number
+    claim = _display_claim(orientation, line_number) or _orientation_claim(orientation, line_number)
+    analysis.latest_identity_claim = claim
+    if claim is not None:
+        analysis.identity_claims.append(claim)
+
+
 def _load_gauge():
     """Load the sibling canonical counter reader without invoking its CLI."""
     spec = importlib.util.spec_from_file_location("myself_gauge", GAUGE_PATH)
@@ -626,6 +640,12 @@ def _context_from_gauge(analysis: BodyAnalysis) -> BodyAnalysis:
 
 def analyze_codex_body(path: Path) -> BodyAnalysis:
     analysis = BodyAnalysis(path=path, provider="codex", size=path.stat().st_size)
+    spec = importlib.util.spec_from_file_location("myself_identity", IDENTITY_PATH)
+    if spec is None or spec.loader is None:
+        raise ImportError("canonical body corroboration reader is unavailable")
+    identity = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(identity)
+    corroboration = identity.CodexCorroboration()
     with path.open("r", encoding="utf-8") as handle:
         for line_number, line in enumerate(handle, 1):
             if not line.strip():
@@ -633,14 +653,15 @@ def analyze_codex_body(path: Path) -> BodyAnalysis:
             try:
                 row = json.loads(line)
             except (UnicodeDecodeError, json.JSONDecodeError):
-                analysis.parse_errors += 1
-                continue
+                row = None
             if not isinstance(row, dict):
                 analysis.parse_errors += 1
+                corroboration.observe(line_number, None)
                 continue
             analysis.rows += 1
             row_type = row.get("type")
             payload = row.get("payload")
+            corroboration.observe(line_number, row)
             if line_number == 1 and row_type == "session_meta" and isinstance(payload, dict):
                 value = payload.get("id")
                 cwd = payload.get("cwd")
@@ -649,15 +670,29 @@ def analyze_codex_body(path: Path) -> BodyAnalysis:
             if row_type == "compacted" and isinstance(payload, dict):
                 if isinstance(payload.get("window_number"), int):
                     analysis.native_compactions += 1
-                claim = _display_claim(payload.get("message"), line_number)
-                if claim is not None:
-                    analysis.identity_rows_seen += 1
-                    analysis.identity_claims.append(claim)
-                    analysis.latest_identity_line = line_number
-                    analysis.latest_identity_claim = claim
             if row_type == "response_item" and isinstance(payload, dict):
                 if payload.get("type") == "message":
                     _record_message_timestamp(analysis, row)
+    source, number, evidence = corroboration.selection()
+    if source == "orientation row":
+        _record_orientation(analysis, evidence, number)
+    elif source == "lineage capsule":
+        role, person = evidence
+        claim = BodyIdentityClaim(
+            kind=source, line_number=number, person=person, role=role,
+            display=f"{role} ({person})" if role is not None else None,
+        )
+        analysis.identity_claims.append(claim)
+        analysis.latest_identity_claim = claim
+        analysis.latest_identity_line = number
+        analysis.identity_rows_seen = 1
+    elif source in (corroboration.MULTIPLE, corroboration.DAMAGED, corroboration.UNREAD):
+        status = "finding" if source == corroboration.MULTIPLE else "undetermined"
+        analysis.identity_issue = (status, source)
+        analysis.identity_rows_seen = 1 if source == corroboration.UNREAD else corroboration.tagged
+        analysis.latest_identity_line = number
+    elif source == corroboration.ABSENT and analysis.parse_errors:
+        analysis.identity_issue = ("undetermined", corroboration.ABSENCE_UNKNOWN)
     return _context_from_gauge(analysis)
 
 
@@ -690,17 +725,7 @@ def analyze_claude_body(path: Path) -> BodyAnalysis:
             if row_type == "user":
                 message = row.get("message")
                 content = message.get("content") if isinstance(message, dict) else None
-                orientation = _orientation_text(content)
-                if orientation is not None:
-                    analysis.identity_rows_seen += 1
-                    analysis.latest_identity_line = line_number
-                    claim = _display_claim(orientation, line_number) or _orientation_claim(
-                        orientation,
-                        line_number,
-                    )
-                    analysis.latest_identity_claim = claim
-                    if claim is not None:
-                        analysis.identity_claims.append(claim)
+                _record_orientation(analysis, content, line_number)
     return _context_from_gauge(analysis)
 
 
@@ -1196,7 +1221,7 @@ def run_check(
                     if caller.provider == "codex"
                     else analyze_claude_body(body_path)
                 )
-            except (OSError, UnicodeDecodeError) as exc:
+            except (OSError, UnicodeDecodeError, ImportError) as exc:
                 report.source_failures.append(
                     f"{_surface(body_path)}: {type(exc).__name__}: {exc}"
                 )
@@ -1255,12 +1280,24 @@ def run_check(
             "native body analysis is unavailable",
             *([_surface(body_paths[0])] if body_paths else [_surface(paths.registry)]),
         )
+    elif analysis.identity_issue is not None:
+        status, detail = analysis.identity_issue
+        report.add("body identity", status, detail, _surface(analysis.path))
+    elif analysis.identity_rows_seen == 0 and analysis.parse_errors == 0:
+        detail = "no orientation found in the readable body"
+        if analysis.provider == "codex":
+            detail += "; no lineage capsule found"
+        report.add(
+            "body identity",
+            "no-orientation",
+            detail + "; identity_rows_seen=0",
+            _surface(analysis.path),
+        )
     elif analysis.latest_identity_claim is None:
         report.add(
             "body identity",
             "undetermined",
-            "latest canonical capsule or session-clinic orientation has no "
-            "parseable identity; "
+            "canonical session-clinic orientation is unavailable or has no parseable identity; "
             f"identity_rows_seen={analysis.identity_rows_seen}; "
             f"latest_identity_line={analysis.latest_identity_line or 'none'}",
             _surface(analysis.path),
@@ -1402,6 +1439,7 @@ def render(report: Report) -> str:
         "pass": "PASS",
         "finding": "FINDING",
         "undetermined": "UNDETERMINED",
+        "no-orientation": "NO-ORIENTATION",
     }
     for leg in report.legs:
         lines.append(f"[{labels[leg.status]}] {leg.name}: {leg.detail}")
@@ -1422,7 +1460,8 @@ def render(report: Report) -> str:
     )
     for failure in report.source_failures:
         lines.append(f"  source failure: {failure}")
-    lines.append("result: PASS" if report.exit_code == 0 else "result: FAIL-CLOSED")
+    verdict = "PASS" if report.exit_code == 0 else "FAIL-CLOSED"
+    lines.append(f"result: {verdict}; identity: caller identity + identity registry; body identity corroborates")
     return "\n".join(lines) + "\n"
 
 

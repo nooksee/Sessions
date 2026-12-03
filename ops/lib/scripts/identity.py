@@ -7,8 +7,8 @@ checked that they matched:
   1. ops/etc/resident-identities.json  -- the authority
   2. the launcher roster display_name
   3. the launcher host bindings session_id
-  4. the identity written inside the resident's own body: a `compacted` lineage
-     capsule for Codex, a `<session_clinic_orientation>` row for Claude
+  4. the corroborating identity in the resident's own body: a tagged founding
+     message or older lineage capsule for Codex, a tagged user row for Claude
 
 When these drift, a resident wakes disagreeing with the name its operator uses.
 That happened twice in one week: a swapped Integrator and Contractor pair, and
@@ -71,6 +71,8 @@ LAUNCHER_PROVIDERS = frozenset({"claude", "codex"})
 ORIENTATION_TAG = "<session_clinic_orientation>"
 IDE_NOTICE_RE = re.compile(r"\s*<(ide_opened_file|ide_selection)>.*?</\1>", re.DOTALL)
 IDE_NOTICE_CLOSE_RE = re.compile(r"</(?:ide_opened_file|ide_selection)>")
+LABEL_FORM = r"You are\s+`([^`]+?)\s*\(([^`()]+)\)`"
+LEGACY_PROSE = re.compile(r"You are ([A-Z][A-Z '\-\.]+?)(?:,| and | the )")
 
 
 def expected_display(ident: dict) -> str:
@@ -103,6 +105,73 @@ def orientation_text(content: object) -> str | None:
     return rest
 
 
+def lineage_label(text: str) -> tuple[str | None, str] | None:
+    """Read the name, if any, from a row already selected as a capsule."""
+    label = re.search(LABEL_FORM, text, re.I)
+    if label:
+        role, person = (part.strip() for part in label.groups())
+        return (role, person) if role and person else None
+    prose = LEGACY_PROSE.search(text)
+    if prose:
+        return None, prose.group(1).strip().title()
+    return None
+
+
+class CodexCorroboration:
+    """Select the same witnessed row in the identity report and the self-check."""
+
+    MULTIPLE = "multiple tagged user messages before the first assistant reply"
+    DAMAGED = "unparseable row before the first assistant reply"
+    ABSENT = "no lineage capsule found"
+    ABSENCE_UNKNOWN = "unparseable body row; orientation absence is unknown"
+    UNREAD = "lineage capsule whose name is not read"
+
+    def __init__(self):
+        self.opening = True
+        self.damaged = False
+        self.tagged = 0
+        self.founding = (None, None)
+        self.lineage = (None, None)
+
+    def observe(self, number, row):
+        if row is None:
+            self.damaged |= self.opening
+            return
+        payload = row.get("payload")
+        if not isinstance(payload, dict):
+            return
+        kind = row.get("type")
+        if self.opening and kind == "response_item" and payload.get("type") == "message":
+            role = payload.get("role")
+            if role == "assistant":
+                self.opening = False
+            elif role == "user":
+                content = payload.get("content")
+                first = content[0] if isinstance(content, list) and content else None
+                if isinstance(first, dict) and first.get("type") == "input_text":
+                    text = orientation_text(first.get("text"))
+                    if text is not None:
+                        self.tagged += 1
+                        if self.tagged == 1:
+                            self.founding = (number, text)
+        if kind == "compacted" and not self.tagged and self.lineage[0] is None:
+            message = payload.get("message")
+            if isinstance(message, str) and message and payload.get("replacement_history", []) == []:
+                self.lineage = (number, lineage_label(message))
+
+    def selection(self):
+        if self.tagged > 1:
+            return self.MULTIPLE, *self.founding
+        if self.damaged:
+            return self.DAMAGED, None, None
+        if self.tagged:
+            return "orientation row", *self.founding
+        if self.lineage[0] is not None:
+            source = "lineage capsule" if self.lineage[1] is not None else self.UNREAD
+            return source, *self.lineage
+        return self.ABSENT, None, None
+
+
 def body_identity(ident: dict) -> tuple[str | None, str]:
     """The name the resident itself will read on wake, and where it came from."""
     sid = ident["session_id"]
@@ -125,27 +194,16 @@ def body_identity(ident: dict) -> tuple[str | None, str]:
                 row = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if row.get("type") != "user":
+            if not isinstance(row, dict) or row.get("type") != "user":
                 continue
-            text = orientation_text((row.get("message") or {}).get("content"))
+            message = row.get("message")
+            text = orientation_text(message.get("content") if isinstance(message, dict) else None)
             if text is None:
                 continue
             found = text
         if found is None:
             return None, "no orientation row"
-        # Prefer the canonical labelled form, which states the whole label and
-        # survives rewording. Case-insensitive here is safe because the label is
-        # delimited by backticks and parentheses rather than by capitalisation.
-        m = re.search(r"You are\s+`([^`]+?)\s*\(([^`()]+)\)`", found, re.I)
-        if m:
-            return m.group(2).strip(), "orientation row"
-        # Fallback for older bodies. This one must stay case-SENSITIVE: it
-        # identifies the name by its all-capitals shape, so relaxing case makes
-        # it match ordinary prose. Measured 2026-08-08: with re.I it read
-        # "You are NOT Shannon and you are not his successor" and reported the
-        # resident's name as "Not Shannon".
-        m = re.search(r"You are ([A-Z][A-Z '\-\.]+?)(?:,| and | the )", found)
-        return (m.group(1).strip().title() if m else None), "orientation row"
+        return orientation_person(found), "orientation row"
 
     if ident["provider"] != "codex":
         return None, f"unsupported provider {ident['provider']!r}"
@@ -154,29 +212,43 @@ def body_identity(ident: dict) -> tuple[str | None, str]:
             if sid in p.name and not p.name.endswith("PRE-ROTATION")]
     if not hits:
         return None, "container missing"
-    for line in hits[0].read_text(encoding="utf-8").splitlines():
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if row.get("type") != "compacted":
-            continue
-        msg = row.get("payload", {}).get("message", "")
-        # Preferred: the canonical labelled form written since 2026-08-08,
-        # `You are ``Role (Person)`` `. It states the whole label rather than a
-        # fragment of prose, so it survives rewording of the capsule. The older
-        # all-capitals prose form is kept as a fallback for bodies built before
-        # that date, which are still in service.
-        # Case-insensitive: orientation text is sometimes written in capitals
-        # for emphasis, and a resident whose label cannot be read is reported
-        # as uncompared, which is a false alarm rather than a real gap.
-        m = re.search(r"You are\s+`([^`]+?)\s*\(([^`()]+)\)`", msg, re.I)
-        if m:
-            return m.group(2).strip(), "lineage capsule"
-        # Case-SENSITIVE for the same reason as the orientation fallback above.
-        m = re.search(r"You are ([A-Z][A-Z '\-\.]+?)(?:,| and | the )", msg)
-        return (m.group(1).strip().title() if m else None), "lineage capsule"
-    return None, "no lineage capsule"
+    corroboration = CodexCorroboration()
+    malformed = False
+    try:
+        with hits[0].open(encoding="utf-8") as body:
+            for number, line in enumerate(body, 1):
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    row = None
+                if not isinstance(row, dict):
+                    row = None
+                    malformed = True
+                corroboration.observe(number, row)
+                if not corroboration.opening and corroboration.selection()[0] != corroboration.ABSENT:
+                    break
+    except (OSError, UnicodeError):
+        return None, "body could not be read"
+    source, _, evidence = corroboration.selection()
+    if source == "orientation row":
+        return orientation_person(evidence), source
+    if source == "lineage capsule":
+        return evidence[1], source
+    if source == corroboration.ABSENT and malformed:
+        return None, corroboration.ABSENCE_UNKNOWN
+    return None, source
+
+
+def orientation_person(text: str) -> str | None:
+    # The delimited label is preferred. The older all-capitals form remains
+    # case-sensitive, so ordinary prose is not recognised as a name.
+    m = re.search(LABEL_FORM, text, re.I)
+    if m:
+        return m.group(2).strip()
+    m = LEGACY_PROSE.search(text)
+    return m.group(1).strip().title() if m else None
 
 
 COPILOT_PLAIN = "workspace.yaml not in the plain form this checker reads"
@@ -722,7 +794,13 @@ def main() -> int:
         else:
             name, source = ((None, "session_id is not a string") if bad_session
                             else body_identity(ident))
-        if name is None:
+        if source == CodexCorroboration.MULTIPLE:
+            problems.append(f"{key}: body identity disagreement: {source}")
+        elif source == CodexCorroboration.ABSENT:
+            notes.append("body identity: no orientation found; no lineage capsule found")
+        elif name is None and not copilot and source == "no orientation row":
+            notes.append("body identity: no orientation found")
+        elif name is None:
             notes.append(f"body identity unreadable ({source})")
         elif name.lower() != ident["person"].lower():
             problems.append(

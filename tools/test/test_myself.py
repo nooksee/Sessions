@@ -222,7 +222,10 @@ class Fixture:
                     "payload": {
                         "type": "message",
                         "role": "user" if number % 2 == 0 else "assistant",
-                        "content": [{"type": "input_text", "text": f"message {number}"}],
+                        "content": [{"type": "input_text", "text": (
+                            f"<session_clinic_orientation>\nYou are `{self.display}`."
+                            if number == 0 else f"message {number}"
+                        )}],
                     },
                 }
             )
@@ -720,20 +723,142 @@ class ResidentSelfCheckTests(unittest.TestCase):
     def test_body_identity_mismatch_is_a_finding(self) -> None:
         fixture = Fixture(self.root, "codex")
         rows = fixture.codex_rows()
-        rows[1]["payload"]["message"] = (
-            "LINEAGE MEMORY. You are `Wrong Role (Wrong Person)`."
+        rows[2]["payload"]["content"][0]["text"] = (
+            "<session_clinic_orientation>\nYou are `Wrong Role (Wrong Person)`."
         )
         fixture.body.write_text("".join(json_line(row) for row in rows), encoding="utf-8")
         report = fixture.run()
         self.assertEqual(1, report.exit_code)
         self.assertEqual("finding", report.legs[5].status)
 
+    def founding_report(self, first, later=None, *, legacy=None, second=None, injected=1,
+                        native_compaction=False, broken_tail=False, later_legacy=None):
+        fixture = Fixture(Path(tempfile.mkdtemp(dir=self.root)), "codex")
+        base = fixture.codex_rows(message_count=0)
+        def message(role, text, second):
+            return {"type": "response_item", "timestamp": f"2026-08-09T22:02:{second:02d}Z",
+                    "payload": {"type": "message", "role": role,
+                                "content": [{"type": "output_text" if role == "assistant" else "input_text",
+                                             "text": text}]}}
+        def event(kind):
+            return {"type": "event_msg", "payload": {"type": kind}}
+        tagged_decoy = "<session_clinic_orientation>\nYou are `Other (Other Person)`."
+        # With one injected user message this is the measured exec prefix.
+        rows = [base[0], event("task_started"), {"type": "response_item", "payload": {"type": "additional_tools"}},
+                *(message("developer", tagged_decoy, i) for i in range(1, 5)),
+                *(message("user", "# AGENTS.md instructions: invented provider text", 5 + i) for i in range(injected)),
+                {"type": "world_state"}, {"type": "turn_context"}, event("thread_settings_applied"),
+                message("user", first, 7)]
+        if second is not None:
+            rows.append(message("user", second, 8))
+        rows.extend([event("item_completed"), event("item_completed"), message("assistant", "fixture reply", 9)])
+        if later is not None:
+            rows.append(message("user", later, 10))
+        for message_text in (legacy, later_legacy):
+            if message_text is not None:
+                rows.append({**base[1], "payload": {**base[1]["payload"], "message": message_text}})
+        if native_compaction:
+            rows.append({"type": "compacted", "payload": {"message": "", "window_number": 1,
+                         "replacement_history": [{"type": "message"}]}})
+        rows.append(base[-1])
+        fixture.body.write_text("".join(json_line(row) for row in rows) + ("\x00\n" if broken_tail else ""),
+                                encoding="utf-8")
+        return fixture.run()
+
+    def test_codex_agreeing_founding_orientation(self) -> None:
+        for injected in (0, 1, 2):
+            with self.subTest(injected=injected):
+                report = self.founding_report(
+                    "<session_clinic_orientation>\nYou are `Fixture Analyst (Cora Codex)`.",
+                    "<session_clinic_orientation>\nYou are `Other (Other Person)`.",
+                    legacy="You are `Other (Other Person)`.", injected=injected,
+                )
+                self.assertEqual(0, report.exit_code, check_myself.render(report))
+                self.assertEqual("pass", report.legs[5].status)
+                self.assertIn(f"line={11 + injected};", report.legs[5].detail)
+
+    def test_codex_disagreeing_founding_orientation(self) -> None:
+        report = self.founding_report("<session_clinic_orientation>\nYou are `Wrong (Wrong Person)`.")
+        self.assertEqual(1, report.exit_code)
+        self.assertEqual("finding", report.legs[5].status)
+        self.assertIn("Wrong Person", report.legs[5].detail)
+
+    def test_codex_later_orientation_is_not_a_claim(self) -> None:
+        report = self.founding_report(
+            "An ordinary opening", "<session_clinic_orientation>\nYou are `Other (Other Person)`."
+        )
+        self.assertEqual(0, report.exit_code, check_myself.render(report))
+        self.assertEqual("no-orientation", report.legs[5].status)
+
+    def test_capsule_with_no_readable_name_is_unresolved_not_absent_or_mismatched(self) -> None:
+        report = self.founding_report("ordinary", legacy="LINEAGE MEMORY without a name")
+        self.assertEqual(1, report.exit_code, check_myself.render(report))
+        self.assertEqual("undetermined", report.legs[5].status)
+        self.assertIn("lineage capsule whose name is not read", report.legs[5].detail)
+        self.assertNotIn("no lineage capsule found", report.legs[5].detail)
+        self.assertNotIn("not rotated", report.legs[5].detail)
+
+    def test_native_compaction_and_malformed_tail_leave_absence_unknown(self) -> None:
+        report = self.founding_report("ordinary", native_compaction=True, broken_tail=True)
+        self.assertEqual(1, report.exit_code, check_myself.render(report))
+        self.assertEqual("undetermined", report.legs[5].status)
+        self.assertIn("unparseable body row; orientation absence is unknown", report.legs[5].detail)
+        self.assertNotIn("no lineage capsule found", report.legs[5].detail)
+        self.assertEqual("finding", report.legs[7].status)
+
+    def test_first_unread_capsule_cannot_be_replaced_by_a_later_named_capsule(self) -> None:
+        report = self.founding_report("ordinary", legacy="LINEAGE MEMORY without a name",
+                                      later_legacy="You are `Fixture Analyst (Cora Codex)`.")
+        self.assertEqual(1, report.exit_code, check_myself.render(report))
+        self.assertEqual("undetermined", report.legs[5].status)
+        self.assertIn("lineage capsule whose name is not read", report.legs[5].detail)
+        self.assertNotIn("Cora Codex", report.legs[5].detail)
+
+    def test_codex_unparseable_founding_orientation_does_not_take_a_later_claim(self) -> None:
+        report = self.founding_report(
+            "<session_clinic_orientation>\nNo identity.",
+            "<session_clinic_orientation>\nYou are `Other (Other Person)`.",
+            legacy="You are `Fixture Analyst (Cora Codex)`.",
+        )
+        self.assertEqual(1, report.exit_code)
+        self.assertEqual("undetermined", report.legs[5].status)
+        self.assertIn("identity_rows_seen=1", report.legs[5].detail)
+
+    def test_two_tags_before_first_reply_are_a_finding_even_when_equal(self) -> None:
+        same = "<session_clinic_orientation>\nYou are `Fixture Analyst (Cora Codex)`."
+        report = self.founding_report(same, second=same)
+        self.assertEqual(1, report.exit_code)
+        self.assertEqual("finding", report.legs[5].status)
+        self.assertIn("multiple tagged user messages", report.legs[5].detail)
+
+    def test_lineage_capsule_only_is_compared_even_if_a_later_user_message_has_a_tag(self) -> None:
+        unknown_tag = "<session_clinic_orientation>\nYou are `Wrong (Wrong Person)`."
+        for legacy, want in (("You are CORA CODEX, the continuing resident.", "pass"),
+                             ("You are `Fixture Analyst (Other Person)`.", "finding")):
+            with self.subTest(want=want):
+                report = self.founding_report("ordinary", unknown_tag, legacy=legacy)
+                self.assertEqual(want, report.legs[5].status)
+                self.assertIn("selected=lineage capsule", report.legs[5].detail)
+                self.assertEqual(int(want == "finding"), report.exit_code)
+
+    def test_claude_body_without_orientation_resolves_without_a_claim(self) -> None:
+        fixture = Fixture(self.root, "claude")
+        rows = fixture.claude_rows()[1:]
+        fixture.body.write_text("".join(json_line(row) for row in rows), encoding="utf-8")
+        report = fixture.run(environ={}, start_pid=fixture.fake_claude_parent())
+        output = check_myself.render(report)
+        self.assertEqual(0, report.exit_code, output)
+        self.assertIn("[NO-ORIENTATION] body identity:", output)
+        self.assertIn("result: PASS; identity: caller identity + identity registry", output)
+
     def test_malformed_body_row_is_not_counted_as_pass(self) -> None:
         fixture = Fixture(self.root, "codex")
-        with fixture.body.open("a", encoding="utf-8") as handle:
-            handle.write("{malformed\n")
+        rows = fixture.codex_rows()
+        fixture.body.write_text(json_line(rows[0]) + "\x00\n"
+                                + "".join(json_line(row) for row in rows[1:]), encoding="utf-8")
         report = fixture.run()
         self.assertEqual(1, report.exit_code)
+        self.assertEqual("undetermined", report.legs[5].status)
         self.assertEqual("finding", report.legs[7].status)
         self.assertGreater(len(report.source_failures), 0)
 
@@ -1430,7 +1555,7 @@ class OrientationAfterIdeNoticesTests(unittest.TestCase):
 
     def not_counted(self, content_of) -> None:
         leg = self.leg(content_of)
-        self.assertEqual("undetermined", leg.status, leg.detail)
+        self.assertEqual("no-orientation", leg.status, leg.detail)
         self.assertIn("identity_rows_seen=0", leg.detail)
 
     def test_a_tagged_row_after_each_notice_counts(self) -> None:
