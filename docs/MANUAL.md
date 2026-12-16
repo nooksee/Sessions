@@ -434,7 +434,7 @@ There is no production adapter or persistent recovery. Real rotations
 still follow the spec by hand, phase by phase, and stop at each stop point.
 No live rotation or provider-load proof.
 
-**Roles.** the operator decides, opens the container, gives the go, accepts or does not. Exactly one writer, named before work starts and never the resident being moved. The donor closes well and never builds its own successor. The Auditor audits afterwards.
+**Roles.** The operator decides, gives the go, accepts or does not, and makes no container. The writer opens the new chat through the maker's own program. Exactly one writer, named before work starts and never the resident being moved. The donor closes well and never builds its own successor. The Auditor audits afterwards.
 
 **Tiers, declared in writing before work starts.**
 - **B, transplant (default):** the capsule plus the donor's compaction summary and a measured slice of its own window, word for word.
@@ -450,7 +450,7 @@ No live rotation or provider-load proof.
 | 0 Trigger | gauge crosses the line; the closeout card has run; tier, donor, writer, destination and reading recorded | recorded in the handoff |
 | 1 The donor closes well | closing handoff; any idea that stays true written as a leaf; the closing record names the mind index | record written |
 | 2 The mind is ready | `mind check` passes; the index hash matches the closing record | gate passes |
-| 3 The destination | the operator opens a fresh chat in the room; the writer labels it a spare at once and verifies room, working directory, no other owner, no process holding it | verified |
+| 3 The destination | the writer opens a fresh chat in the room through the maker's own program (for a Claude resident this is first tried with a made-up person), labels it a spare at once and verifies room, working directory, no other owner, no process holding it | verified |
 | 4 The window | measure the donor by the gauge method; cut at a genuine operator prompt; carry at least one exchange beyond procedure; record the reason | cut recorded |
 | 5 Build and static gates | splice, re-identify by identity field, externalize media, append the capsule and a fresh plain label; run every static gate | all gates pass |
 | 6 Custody and serve-safety | `launcher stop <key>` writes the hold; donor, pristine destination, successor, capsule, gates, media, registry and binding go to both tiers, checked against `SHA256SUMS` | both tiers verified |
@@ -464,7 +464,7 @@ contract in [the rotation specification](ops/specs/scripts/rotate.md). The
 launcher roster/binding pair is a separate surface; no blanket file-mode
 change follows from this procedure.
 
-**Codex residents.** `ops/lib/scripts/rotation.py` does not carry the native compaction summary. A Codex rotation under this spec waits for a Codex-specific design and a loader test.
+**Codex and Copilot residents.** The writer opens a new chat beside the old one through the maker's own program, and nothing is replaced. The steps stand in [the rotation specification](ops/specs/scripts/rotate.md), under "Codex residents" and "Copilot residents". The tools of this way have had no independent review yet; the next resident waits for it (PoT 6.1.3). `ops/lib/scripts/rotation.py`, the earlier Codex tool, does not carry the native compaction summary and is not used here.
 
 `rotate.py` implements synthetic dry-run phases 0 to 9. Each stop removes
 its temporary fixture artifacts; no production adapter or persistent recovery exists.
@@ -496,11 +496,13 @@ The receipt for each operation names the exact custody paths and hashes. Permane
 
 The operator's policy, 2026-10-30: only the live, registered body carries the plain name `Role (Person)`. Every other body is visibly labeled on every surface:
 - a pre-positioned or freshly opened destination: `<Role (Person)> - spare body, do not open`;
+- a new chat that the operator is asked to open and judge: `<Role (Person)> - new <date>, not yet accepted`, until the old chat has been put away;
 - a donor after rotation: `<Role (Person)> - donor, rotated <date>, do not resume`, unless the operator prefers removal from the list (his standing preference since 2026-10-29), after custody is verified.
 
 **Where a label lives.**
 - Claude: a `custom-title` and `agent-name` record appended to the session file.
 - Codex in CC GUI: the custom title in `~/.codemoss/session-titles.json`, set from CC GUI's own rename. The Codex thread's own name is untouched, and the title is what CC GUI's history search finds. The settings around it are in `docs/ops/specs/runbook/ccgui.md` (RUNBOOK-05).
+- Codex, a chat opened through its app server: the thread's own name, set through the same server.
 - Codex in PyCharm AI Chat, until its removal on 2026-11-24: the chat title in the PyCharm workspace state, edited only while PyCharm was closed. Those records are kept in custody.
 - Phone: the thread title record in the Codex state database.
 
@@ -512,20 +514,19 @@ Back up before every label edit. At cutover the plain name moves to the new body
 
 ## 9. The Operator's Card
 
-The operator's whole part in a rotation, in four words. Everything else is the writer's job.
+The operator's whole part in a rotation. Everything else is the writer's job, the opening of the new chat too.
 
 ```
-1. DECIDE     Rotate now, at this tier (B unless you say otherwise).
-2. CONTAINER  Open a fresh chat in the resident's room. Say nothing in it.
-3. GO         When the writer names the container, size, custody hash and rollback, say go.
-4. HELLO      Open the resident by its plain name and say hello. If it answers as itself, say "this is him" or "this is her"; if not, say no, and the writer rolls back.
+1. ASK     "Rotate [name]." The tier is B unless you say otherwise.
+2. HELLO   Open the chat the writer names and talk. If it is them, say so; if not, say no, and the writer puts everything back.
+3. GO      One line, when the Auditor has passed the change: "It is them. Go: apply the registry change for [key] and put the old chat away."
 ```
 
 Notes:
-- **Decide** comes after the closeout card has run and the resident has said it is ready.
-- **Container** is opened from the room's own root so the provider files it under that room. The writer labels it a spare at once.
-- **Go** counts only when it is given for this replacement, after custody. A go given at the start does not count.
+- **Ask** comes after the closeout card has run and the resident has said it is ready. It covers the new chat and nothing else; the old one stays whole and is still the registered one.
 - **Hello** is two things: the load test (a correct first reply) and the operator's acceptance. A correct status alone is not acceptance.
+- **Go** counts only when it is given for this change, after custody, and names the act and the target (PoT 6.1.2). A go given at the start does not count.
+- **A Claude resident** needs the go before the hello, because the new body is put in place first (phases 6 to 8). The writer names the chat, the size, the custody hash and the way back, and waits.
 
 ### The operator's prompts
 
