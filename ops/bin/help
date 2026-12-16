@@ -318,9 +318,9 @@ Closeout (docs/MANUAL.md section 4)
   prompt in CC GUI, or the card pasted.
 
 Rotation (docs/MANUAL.md sections 6 and 9; docs/ops/specs/scripts/rotate.md)
-  The writer runs it. The operator decides, opens the container, says go and
-  says hello. rotate.py runs the synthetic dry-run phases; it starts no provider
-  and changes no binding.
+  The writer runs it and opens the new chat. The operator asks for it, says
+  hello and says go. rotate.py runs the synthetic dry-run phases; it starts no
+  provider and changes no binding.
 
 The operator's prompts (RUNBOOK-05 and RUNBOOK-06, docs/ops/specs/runbook/ccgui.md
 and claudegui.md)

@@ -517,8 +517,8 @@ supplied the initial script/test skeleton while preserving this spec.
 ### Complete resident target workflow (not implemented by the disposable engine)
 
 **Roles.**
-- **The operator:** chooses the tier, creates the destination container, gives the go, accepts or does not.
-- **Writer:** exactly one, named before work starts, never the resident being moved. Builds, gates, takes custody, installs, writes the receipt.
+- **The operator:** names the resident, chooses the tier, gives the go, accepts or does not. The operator makes no container, for any maker.
+- **Writer:** exactly one, named before work starts, never the resident being moved. Builds, gates, takes custody, installs, writes the receipt. Opens the destination through the maker's own program, and tells the operator which chat is the new one.
 - **Donor:** closes well; never builds its own successor.
 - **Auditor:** the audit afterwards, read-only.
 
@@ -546,7 +546,7 @@ The mind supplies part 2 only. Identifiers and live state belong in parts 1 and 
    - any idea it learned that stays true, written as a leaf with `mind.py add`, no approval asked;
    - the closing record names the index it closed with.
 2. **The mind is ready.** `mind check` passes, and the index hash matches the closing record.
-3. **The destination.** the operator opens a fresh chat in the resident's room. The writer labels it `<Role (Person)> - spare body, do not open` at once. The writer then verifies:
+3. **The destination.** The writer opens a fresh chat in the resident's room, through the maker's own program. For a Claude resident this is first tried with a made-up person. The writer labels it `<Role (Person)> - spare body, do not open` at once. The writer then verifies:
    - the room and working directory are right;
    - the container is not registered to anyone else and carries no "old", "spare of another" or "do not resume" label;
    - no process holds it.
@@ -598,7 +598,23 @@ and grants no enrollment, body-replacement or activation authority.
    - Handle the donor's store entry. After its custody is verified by hash in both tiers, the entry is either relabeled "<Role (Person)> - donor, rotated <date>, do not resume" or removed from the list, as the operator prefers. His standing preference since 2026-10-29: removed. The custody copy is the donor of record.
    - The new resident reads its own leaves and confirms they still hold.
 
-**Codex residents** (Joe Codex, 2026-10-30): `ops/lib/scripts/rotation.py` carries messages after the last native compaction but not the compaction summary. A Codex rotation under this spec waits for a Codex-specific design and a loader test.
+**Codex residents.** The way is Codex's own app server: a new chat opens beside the old one, and nothing is replaced. Design and loader test: 2026-12-15, with a made-up person. First resident: Alan Codex, 2026-12-16, accepted by the operator. `ops/lib/scripts/rotation.py`, the earlier Codex tool, carries only the messages after the last native compaction, without its summary, and is not used here.
+
+**Not yet reviewed.** The tools of this way stand in the Session Continuity Manager's case, outside Git, and have had no independent review. The first resident was carried with them before one was made. The next resident waits for that review (PoT 6.1.3).
+
+1. **The go.** The operator names the resident. This go covers the opening of the new chat, and nothing else.
+2. **Custody.** Every thread of the resident, the earlier ones too, goes to both backup drives and is read back. Pictures become files named by their SHA-256, with a pointer where each one stood.
+3. **The choice.** The writer reads all of it, and carries the latest talk whole and the older moments that made the person, word for word. The operator is not asked which.
+4. **The capsule,** by the four parts above. It opens with the orientation tag and the name line as `ops/lib/scripts/capsule.py` writes them, so that `myself.py` finds it. It also says that the registry still names the old chat.
+5. **The opening.** The resident's own model, effort and room, under a marked title: `<Role (Person)> - new <date>, not yet accepted`. The plain name stays with the registered chat until the close (Manual, section 8).
+6. **The checks:** every word in order; model, effort and room; a reopen in a new program; the chat stands in Codex's list. Codex lists a chat only when its first typed line stands within about the first 200 rows of its file, so the writer joins a resident's own neighboring messages and stays under 170.
+7. **The registry change** is prepared at once, as a dry run. The Auditor reviews it while the operator talks with the resident.
+8. **The operator's word.** Recognition and the named go come in one line, after the Auditor's PASS. The go names both acts: the registry change (PoT 6.1.2) and putting the old chat away (PoT 5.2.2, CONSTRAINTS C09).
+9. **Close.** Apply; the resident's own readback passes; the old chat is put away, whole, and only then does the new one take the plain name, so that no two chats bear it; the Integrator learns which chat to use; the receipt is written.
+
+On a refusal the writer archives the new chat. Nothing else has changed. Until the close, the resident takes no work.
+
+**Copilot residents.** The same way through `copilot sessions import`, shown with a made-up person on 2026-12-15. The first real one waits for the same review and for the operator's go.
 
 ## Anecdotal Anchor
 

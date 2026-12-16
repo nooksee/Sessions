@@ -37,7 +37,7 @@ PHASES = (
     ("trigger", ["a current-body gauge snapshot at the rotation line", "matching recorded closeout state"]),
     ("donor-closeout", ["hash-bound closing handoff", "the mind index it closed with"]),
     ("mind-ready", ["mind check passes", "the checked index matches the closing record"]),
-    ("destination", ["operator-created native container", "exact room, identity, spare label and closed writers"]),
+    ("destination", ["native container made through the provider's own program", "exact room, identity, spare label and closed writers"]),
     ("window", ["provider-specific summary and active-window design", "justified operator-prompt cut and wake estimate"]),
     ("build-and-static-gates", ["reviewed builder and media adapters", "capsule assembly and every static gate"]),
     ("custody-and-hold", ["reviewed launcher hold", "two independent directly verified custody copies"]),
