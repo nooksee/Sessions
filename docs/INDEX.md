@@ -1,8 +1,9 @@
 # Documentation Index (Front Door)
 
-Every document in `Sessions/docs/`, one line each, and the root files that point into them. Framework: STELA (`Projects/STELA/docs/INDEX.md`). Updated 2026-11-05. Status of each tool lives in its registry, not here.
+Every document in `Sessions/docs/`, one line each, and the root files that point into them. Framework: STELA (`Projects/STELA/docs/INDEX.md`). Updated 2026-12-16. Status of each tool lives in its registry, not here.
 
 ## 0. Primary Read-in (Start Here)
+* [START-HERE.md](START-HERE.md): the read-in, step by step, the same for a new resident and an old one.
 * [../PoT.md](../PoT.md): the local constitution; the only current Sessions law.
 * [../ops/lib/manifests/CONTEXT.md](../ops/lib/manifests/CONTEXT.md): canonical read-in order, reader classes and domain pointers.
 * [../ops/lib/manifests/CONSTRAINTS.md](../ops/lib/manifests/CONSTRAINTS.md): delegated operational requirements; not a second constitution or a daemon parser.
@@ -16,11 +17,12 @@ Every document in `Sessions/docs/`, one line each, and the root files that point
 * [../CLAUDE.md](../CLAUDE.md): Claude entry instructions; identity/read-in follow CONTEXT X01 and the native session and registry.
 * [../ops/lib/manifests/CONTEXT.md](../ops/lib/manifests/CONTEXT.md): required reader context and canonical domain pointers.
 * [../ops/lib/manifests/CONSTRAINTS.md](../ops/lib/manifests/CONSTRAINTS.md): human-consumed operating contract.
-* [START-HERE.md](START-HERE.md): five-minute orientation for a newcomer; pointers only.
-* [../README.md](../README.md): the room charter and its older map of lanes.
-* [../INDEX.md](../INDEX.md): the room's catalog of lanes and current surfaces.
+* [../README.md](../README.md): the public front page: what the room is, and its folders.
+* [../INDEX.md](../INDEX.md): a pointer to this index, the map and the read-in.
 * [../NOW.md](../NOW.md): current room state and open items; no rules.
-* [../HANDOFF.md](../HANDOFF.md): the resident's durable handoff and wake note (private: ignored by the repository, present on the host only).
+* [../RoR.md](../RoR.md): the Record of Record; no rule binds from it.
+* [../DOCTRINE.md](../DOCTRINE.md): historical craft, not current policy.
+* `../SESSIONS.md`: one line, written by the pack tool: the newest kept set. Private, on the host only. A resident's own handoff is in `storage/handoff/`, also private.
 * `../MIND.md`: the room's mind index, pointers only, one line per live leaf under `archives/mind/`; written only by `mind.py`, out of Git.
 
 The former broad method document is preserved in place as historical source;
@@ -28,7 +30,7 @@ current craft and mechanics are in the manual and specifications.
 
 ## 2. Operations: Registries
 * [ops/registry/scripts.md](ops/registry/scripts.md): the tools in `ops/lib/scripts/` and their status.
-* [ops/registry/binaries.md](ops/registry/binaries.md): the entry points in `ops/bin/` (help, template) and their status.
+* [ops/registry/binaries.md](ops/registry/binaries.md): the entry points in `ops/bin/` (open, help, template, pack) and their status.
 * [ops/registry/test.md](ops/registry/test.md): the test suites in `tools/test/` and their counts.
 * [ops/registry/runbook.md](ops/registry/runbook.md): operator-run procedures (rotation, the resident packet).
 

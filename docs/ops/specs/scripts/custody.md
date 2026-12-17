@@ -23,9 +23,9 @@ Custody kept every private source safe, one act at a time: by 2026-11-07 tier 1 
 
 What it does not do: it opens no session content, reads no live root in its tests, and never deletes or rewrites an item. A batch made by an earlier script stays as it is; this tool does not adopt it.
 
-## Interim roots, 2026-11-08
+## The roots, 2026-12-16
 
-On the operator's word of 2026-11-08 tier 2 is a folder on the large external drive. The failing medium has since been replaced, and by his word of 2026-11-11 its replacement is counted as the third root. The roots are given on each call, so the swap to the new drive changes the command, not the tool.
+Two drives is the rule, by the operator's ruling of 2026-12-16 (digest 1815c4ed): one root on `hard_vol1` and one on `hard_vol2`. It replaces the rulings of 2026-11-08 and 2026-11-11, which named three roots. The roots are given on each call, so a change of drive changes the command, not the tool.
 
 ## Anecdotal Anchor
 
