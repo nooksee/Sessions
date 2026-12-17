@@ -27,11 +27,11 @@ The rotation guide, the Manual and the help text say how this desk rotates a res
 
 ## Results
 
-- Closed: 2026-12-16T19:09:46Z
+- Closed: 2026-12-16T21:57:29Z
 - Contractor: joe-codex
 - Paths changed: 4
 - Deviations: 0
-- Tree: tree 85e9f0ca1dfbe34ab116673f4d31daf0cd93f863
+- Tree: tree 3e184e2ec680f5a1316f698a2a05f50293171880
 - Gate: exit 0 in 1 s: tools/test/test_alerts.py
 - Gate: exit 0 in 0 s: tools/test/test_alerts_arity.py
 - Gate: exit 0 in 0 s: tools/test/test_anchor.py
@@ -63,11 +63,11 @@ The rotation guide, the Manual and the help text say how this desk rotates a res
 - Gate: exit 0 in 7 s: tools/test/test_mind.py
 - Gate: exit 0 in 0 s: tools/test/test_miner.py
 - Gate: exit 0 in 1 s: tools/test/test_myself.py
-- Gate: exit 0 in 0 s: tools/test/test_name_counts.py
+- Gate: exit 0 in 1 s: tools/test/test_name_counts.py
 - Gate: exit 0 in 2 s: tools/test/test_notice.py
 - Gate: exit 0 in 2 s: tools/test/test_open.py
 - Gate: exit 0 in 0 s: tools/test/test_pack.py
-- Gate: exit 0 in 38 s: tools/test/test_packet.py
+- Gate: exit 0 in 42 s: tools/test/test_packet.py
 - Gate: exit 0 in 2 s: tools/test/test_prepare.py
 - Gate: exit 0 in 0 s: tools/test/test_pressure.py
 - Gate: exit 0 in 0 s: tools/test/test_prime.py
@@ -78,13 +78,13 @@ The rotation guide, the Manual and the help text say how this desk rotates a res
 - Gate: exit 0 in 0 s: tools/test/test_retention.py
 - Gate: exit 0 in 0 s: tools/test/test_role_names.py
 - Gate: exit 0 in 1 s: tools/test/test_ror_join.py
-- Gate: exit 0 in 289 s: tools/test/test_rotate.py
+- Gate: exit 0 in 268 s: tools/test/test_rotate.py
 - Gate: exit 0 in 0 s: tools/test/test_rotation.py
 - Gate: exit 0 in 2 s: tools/test/test_rounds.py
 - Gate: exit 0 in 0 s: tools/test/test_sandbox.py
 - Gate: exit 0 in 0 s: tools/test/test_successor.py
 - Gate: exit 0 in 0 s: tools/test/test_tablet.py
-- Gate: exit 0 in 3 s: tools/test/test_take.py
+- Gate: exit 0 in 2 s: tools/test/test_take.py
 - Gate: exit 0 in 0 s: tools/test/test_telemetry.py
 - Gate: exit 0 in 0 s: tools/test/test_transcripts.py
 - Gate: exit 0 in 0 s: tools/test/test_vitals.py
@@ -95,25 +95,23 @@ The rotation guide, the Manual and the help text say how this desk rotates a res
 
 ## Narrative
 
-The exact change is now change.patch, digest 57b5c189, superseding the earlier digest in the objective; all four postimages match the base with that corrected patch applied. Rework fixes F1 by marking the new chat until the old chat is put away, transferring the plain name only at close and documenting the app-server title surface. Rework fixes F2 by naming both the registry change and putting the old chat away in the operator go. The independent-review hold remains; no tool behavior, tests, registry, law or live session changed. This text-only change adds no enforcement code and defers no structural implementation; protocol deviations: zero.
+The exact change is now change.patch, digest 4d7efe6f, superseding the earlier digest in the objective; all four postimages match the base with that corrected patch applied. Review rework makes the operator ask name the reading of earlier threads and makes the writer read only what that ask names, with the donor window as the fallback under PoT 5.1.2. The Manual Card and its note follow the same boundary, while the prior title and registry-change corrections remain. No tool behavior, tests, registry, law or live session changed; this text-only packet adds no enforcement code and defers no structural implementation. Protocol deviations: zero.
 
 ## Audit
 
 - Verdict: PASS
 - Auditor: claude-bernard
-- Audited: 2026-12-16T19:47:40Z
-- Tree: tree 85e9f0ca1dfbe34ab116673f4d31daf0cd93f863
+- Audited: 2026-12-16T22:16:35Z
+- Tree: tree 3e184e2ec680f5a1316f698a2a05f50293171880
 
 ## Audit note
 
-PASS. Both findings of my first audit are answered, and nothing else moved.
+PASS. The review finding on pull request 127 (rotate.md, the reading of earlier threads) is answered by a fix, and the fix holds against PoT 5.1.2.
 
-F1 answered: Codex step 5 opens the new chat under a marked title; step 9 puts the old chat away first and only then gives the new one the plain name, so no two chats bear it. Manual section 8 now has a mark for a chat the operator is asked to open, and names where an app-server title lives.
+What changed since my pass on tree 85e9f0ca1dfb: five lines in two files. The ask of the operator now names the reading, all of the resident's threads with the earlier ones, and covers that reading and the opening of the new chat only. Without those words the writer reads the donor window only, the bound 5.1.2 itself gives. The Roles line, steps 1 and 3 of the Codex way, the ask line of the Card and its note say the same. Custody of every thread stays in step 2; copy and hash custody is not content inspection under the same clause.
 
-F2 answered: step 8 and the go line of the Card name both acts, the registry change (PoT 6.1.2) and putting the old chat away (PoT 5.2.2, C09).
+Shown: the delta equals rework.patch (digest 1ed99ae6); base plus change.patch (digest 4d7efe6f) equals tree 3e184e2ec680 in all four files; 4 paths, 0 outside scope; my own gate run 60 of 60 exit 0. The rest stands as passed before. No tracked prompt master holds a Rotate prompt, so none is left behind in Git.
 
-Shown: the change since tree 5a7482019926 is six places in two files and equals rework.patch (digest a5c58273); base plus change.patch (digest 57b5c189) equals tree 85e9f0ca1dfb in all four files; 4 paths, 0 outside scope; my own gate run 60 of 60 exit 0. Step 9 works in its order: the self-check does not read the title of the chat, so the marked title does not disturb the readback. The rest stands as passed in the first audit.
+My own record: the first two passes quoted 5.1.2 and did not hold step 3 against it; the reviewer found it.
 
-Not blocking, for a later packet: for a Claude resident the go comes before the hello, so there the second half of the go line takes effect only at phase 9, after acceptance and custody; one sentence in the Card notes would say so. DOCTRINE still lists rotation.py as one of the two build paths.
-
-This passes the text only. The tools of the Codex and Copilot ways still wait for their independent review before the next resident (PoT 6.1.3).
+Before the ship: the finding is still to be answered on its thread on the pull request. Not blocking: the saved Rotate prompt outside Git should carry the same reading in every panel. The tools of the Codex and Copilot ways still wait for their independent review (PoT 6.1.3).
