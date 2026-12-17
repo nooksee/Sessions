@@ -517,13 +517,13 @@ Back up before every label edit. At cutover the plain name moves to the new body
 The operator's whole part in a rotation. Everything else is the writer's job, the opening of the new chat too.
 
 ```
-1. ASK     "Rotate [name]." The tier is B unless you say otherwise.
+1. ASK     "Rotate [name]. Read all of their threads, the earlier ones too." The tier is B unless you say otherwise.
 2. HELLO   Open the chat the writer names and talk. If it is them, say so; if not, say no, and the writer puts everything back.
 3. GO      One line, when the Auditor has passed the change: "It is them. Go: apply the registry change for [key] and put the old chat away."
 ```
 
 Notes:
-- **Ask** comes after the closeout card has run and the resident has said it is ready. It covers the new chat and nothing else; the old one stays whole and is still the registered one.
+- **Ask** comes after the closeout card has run and the resident has said it is ready. It covers the reading it names and the new chat, and nothing else; without the second sentence the writer reads the donor window only (PoT 5.1.2). The old chat stays whole and is still the registered one.
 - **Hello** is two things: the load test (a correct first reply) and the operator's acceptance. A correct status alone is not acceptance.
 - **Go** counts only when it is given for this change, after custody, and names the act and the target (PoT 6.1.2). A go given at the start does not count.
 - **A Claude resident** needs the go before the hello, because the new body is put in place first (phases 6 to 8). The writer names the chat, the size, the custody hash and the way back, and waits.

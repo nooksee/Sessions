@@ -517,7 +517,7 @@ supplied the initial script/test skeleton while preserving this spec.
 ### Complete resident target workflow (not implemented by the disposable engine)
 
 **Roles.**
-- **The operator:** names the resident, chooses the tier, gives the go, accepts or does not. The operator makes no container, for any maker.
+- **The operator:** names the resident and the reading, chooses the tier, gives the go, accepts or does not. The operator makes no container, for any maker.
 - **Writer:** exactly one, named before work starts, never the resident being moved. Builds, gates, takes custody, installs, writes the receipt. Opens the destination through the maker's own program, and tells the operator which chat is the new one.
 - **Donor:** closes well; never builds its own successor.
 - **Auditor:** the audit afterwards, read-only.
@@ -602,9 +602,9 @@ and grants no enrollment, body-replacement or activation authority.
 
 **Not yet reviewed.** The tools of this way stand in the Session Continuity Manager's case, outside Git, and have had no independent review. The first resident was carried with them before one was made. The next resident waits for that review (PoT 6.1.3).
 
-1. **The go.** The operator names the resident. This go covers the opening of the new chat, and nothing else.
+1. **The ask.** The operator names the resident and the reading: all of that resident's threads, the earlier ones too. The ask covers that reading (PoT 5.1.2) and the opening of the new chat, and nothing else. If it does not name the earlier threads, the writer reads the donor window only.
 2. **Custody.** Every thread of the resident, the earlier ones too, goes to both backup drives and is read back. Pictures become files named by their SHA-256, with a pointer where each one stood.
-3. **The choice.** The writer reads all of it, and carries the latest talk whole and the older moments that made the person, word for word. The operator is not asked which.
+3. **The choice.** The writer reads what the ask names, and carries the latest talk whole and the older moments that made the person, word for word. The operator is not asked which.
 4. **The capsule,** by the four parts above. It opens with the orientation tag and the name line as `ops/lib/scripts/capsule.py` writes them, so that `myself.py` finds it. It also says that the registry still names the old chat.
 5. **The opening.** The resident's own model, effort and room, under a marked title: `<Role (Person)> - new <date>, not yet accepted`. The plain name stays with the registered chat until the close (Manual, section 8).
 6. **The checks:** every word in order; model, effort and room; a reopen in a new program; the chat stands in Codex's list. Codex lists a chat only when its first typed line stands within about the first 200 rows of its file, so the writer joins a resident's own neighboring messages and stays under 170.
