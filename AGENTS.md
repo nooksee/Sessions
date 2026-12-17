@@ -1,6 +1,6 @@
 # Session Continuity Project Agent Instructions
 
-Date: 2026-07-14
+Written 2026-07-14; brought up to date 2026-12-16 (DP-SES-0036).
 Status: active for the Session Continuity project
 
 ## Authority Root
@@ -20,12 +20,16 @@ at this same path.
 - The operator owns objectives, authority, priorities, and final acceptance.
 - Control is the cross-project
   coordinator; current assignments come from Control canon and the registry.
-- The resident Session Continuity Claude owns bounded session diagnosis,
-  monitoring, candidate preparation, receipts, and explicitly approved
-  continuity operations.
+- The Session Continuity Manager owns bounded session diagnosis, monitoring,
+  rotation, custody, receipts, and explicitly approved continuity operations
+  (PoT 4.1.12). The registry names the holder of this and every other role.
 - One writer owns each live session, repository surface, and rollout operation.
 
 ## Required Reading
+
+The steps are on one page, the same for a new resident and an old one, of any
+maker: `docs/START-HERE.md`. Find yourself with `ops/lib/scripts/myself.py`,
+take your mind and your handoff, make your OPEN, read the board, then work.
 
 Before material work, read the parent Control instructions at
 `<control>/AGENTS.md`, then use `bash ops/bin/help read` for the
@@ -111,9 +115,8 @@ versioned set is the root canon, modern ops/tools/docs, the two constitutional
 snapshots, and the bootstrap receipt. Private bodies, minds, custody, working
 notes and runtime evidence remain outside this repository.
 
-Control owns the frozen runtime custody at
-`<control>/Control-Runtime/`; product source authority remains
-`<control>/Projects/Resident-Center`. The resident registry and
+Control owns the frozen runtime of the former launcher, which is in custody,
+and the product source in its own project folder. The resident registry and
 host bindings are host-local under `ops/etc/` and stay outside Git.
 Shared Sessions documents can still belong to Control; check the owning
 repository before editing them. The exact boundary and rollback are in
@@ -124,14 +127,14 @@ root.
 
 - Create the resident conversation from this project root so Claude stores it
   under the Sessions working-directory group.
-- Preserve every donor unchanged. Each rotation writes its donor to the mapped
-  tier-2 custody store with its SHA-256 recorded, and the receipt names the
+- Preserve every donor unchanged. Each rotation writes its donor to both
+  custody drives with its SHA-256 recorded, and the receipt names the
   exact path. Do not name a donor identifier here: this line carried one literal
   from 2026-07-14 until 2026-09-08, by which point it was two rotations obsolete
   while still reading as a current instruction. The receipts track the lineage;
   a standing instruction should not try to.
-- Start a rotation with a fresh Sessions-native container, this canon, and a
-  concise lineage capsule.
+- Rotate by the specification, `docs/ops/specs/scripts/rotate.md`, for every
+  maker. The desk opens the new chat; the operator gives the go and accepts.
 - Rotate near the measured context threshold in the applicable tool
   specification; do not infer
   health from bytes alone.

@@ -1,6 +1,6 @@
 # Sessions Operations Manual (Command Console)
 
-Owner: Claude Shannon, Integrator. Written 2026-10-30 at the operator's request for a help system and a manual, both taken from the STELA framework, by a workflow agent under Shannon's assignment. Framework: STELA's manual, the house convention, kept in the operator's Control tree and not in this repository; filled for this house. Map: `docs/ops/README.md`. Index: `docs/INDEX.md`.
+Owner: the Integrator; the registry names the holder. Written 2026-10-30 at the operator's request for a help system and a manual, both taken from the STELA framework, by a workflow agent under the assignment of the Session Continuity Manager. Framework: STELA's manual, the house convention, kept in the operator's Control tree and not in this repository; filled for this house. Map: `docs/ops/README.md`. Index: `docs/INDEX.md`.
 
 Authority order:
 - **Law:** `PoT.md` is the single Sessions constitution, below Control policy.
@@ -21,7 +21,7 @@ Where a tool is not built yet, this manual says so with a `[PLACEHOLDER: ...]` l
 
 ## 0. Purpose
 
-Sessions is the session-health office of the Control house. The operator runs about twenty-five long-lived AI residents (Claude Code, Codex and Copilot), one per room. Their context windows fill, and each must eventually move into a fresh body without losing who it is.
+Sessions is the session-health office of the Control house. The operator runs long-lived AI residents (Claude Code, Codex and Copilot); the registry has a row for each, and the board gives their number. Their context windows fill, and each must eventually move into a fresh body without losing who it is.
 
 This room owns:
 - **measurement:** how full each resident is, from the provider's own figures;
@@ -38,6 +38,7 @@ current mechanics live here and in the tool specifications.
 
 ### Read-in and execution
 
+The steps are in `docs/START-HERE.md`, the same for a new resident and an old one.
 Use `bash ops/bin/help read` for the maintained order. Follow CONTEXT X01,
 then the applicable CONSTRAINTS clauses; read only task-authorized continuity
 context, validated dependencies and the relevant specifications. Before a
@@ -61,18 +62,18 @@ with auto memory off and wakes from the mind and its own handoff (CONTEXT X01).
 | Who | Seat | Owns | Does not own |
 | --- | --- | --- | --- |
 | **The operator** | operator | objectives, priorities, authority, every yes and every go, final acceptance | implementation chores |
-| **Claude Shannon** | Integrator (registry key `session-doctor`) | continuity, the Sessions room, the specs, coordination of the team, running rotations for other residents | his own rotation (Claudine runs it) |
-| **Claudine Colbert** | Contractor | the tools she is assigned as sole writer (`gauge.py`, `mind.py`), and Shannon's rotation | a surface another writer holds |
-| **Joe Codex** | Contractor | read-only measurement and the Codex side (methods, runway figures, Codex hooks) | any write without the operator's named go |
+| **Claude Shannon** | Session Continuity Manager (registry key `session-doctor`; PoT 4.1.12) | continuity: measurement, rotation, custody and identity; the direction of the room's work within the operator's; rotations of other residents | a finding or verdict of review; the own rotation, which the Contractor the operator assigns runs |
+| **Claudine Colbert** | Integrator (registry key `claudine-colbert`; PoT 4.1.3) | room integrity and coordination; drafting and opening every dispatch packet; the tools the operator assigned (`gauge.py`, `mind.py`) | a surface another writer holds; the own rotation |
+| **Joe Codex** | Contractor (registry key `joe-codex`; PoT 4.1.4) | the edits of a packet that names this key, only in its worktree and scope; measurement and the Codex side | any other write without the operator's named go |
 | **Jo Hamming** | Orchestrator (registry key `jo-hamming`; a Copilot resident, prompted only by the operator's paste; CONSTRAINTS C16) | staying in the loop from dispatch through closeout, and the ship station of every dispatch packet (section 1B): the commit of the audited tree, the push, the pull request, the required check, the exact-head merge, the proof that `main` equals origin, and the cleanup | content, review, acceptance, source, documents and records other than its own handoff; Git work is workflow, not authority, and any resident runs the station with a recorded fallback reason when the Orchestrator is not available |
 | **Claudio Freeman** | independent reviewer and auditor (Control surfaces) | review before reliance, audit after change | implementation, repair or rollout writing on work he reviews |
-| **The Auditor** (the operator's appointed seat; the registry names the holder) | independent reviewer and post-change auditor for this room's material work (PoT 4.1.9) | review before reliance, audit after change | implementation, repair or rollout writing on work it reviews |
+| **Claude Bernard** | Auditor (registry key `claude-bernard`; the operator's appointed seat), independent reviewer and post-change auditor for this room's material work (PoT 4.1.9) | review before reliance, audit after change | implementation, repair or rollout writing on work it reviews |
 | **George** | Control authority, desktop continuity and cross-project coordination | routing and the exact packet for cross-room work | the operator's acceptance |
 
 Rules that hold for every seat:
 - **One writer per surface.** Each file, live session and rollout has exactly one named writer at a time.
 - **Git work is handed off.** A change reaches `main` only as one dispatch packet (section 1B). The Orchestrator runs its ship station; the Integrator, the writers and the Auditor do not commit, push, merge or pull as a routine. Any resident runs the station with a recorded fallback reason when the Orchestrator is not available. This is workflow, not authority (CONSTRAINTS C16 and C17).
-- **The team room.** `storage/handoff/{shannon,claudine,joe}.md`. Each member writes only their own file. Results are promoted to `archives/receipts/` or the office handoff; the room itself is working notes.
+- **The team room.** `storage/handoff/`, one file for each member. Each member writes only their own file. Results are promoted to `archives/receipts/` or the office handoff; the room itself is working notes.
 - **A file proves no delivery.** A routing decision or a note is prepared work, not delivery (PoT 1.2.7): a message is delivered when it reaches the resident's own chat, and acknowledged only by the receiver's reply or record. Claude residents currently use session messages. A Codex resident open in the plugin is currently reached by a queued message from a Codex or a Claude resident, sent with the Codex program's own queue command and without its resume option, and otherwise by the operator's paste; a Copilot resident by the operator's paste; no route runs yet from a Codex resident to a Claude resident. A queued message starts a turn of its own in the receiver; it opens by saying that it is not the operator typing, and names its sender by seat and registry key. Cross-room work follows Control routing (PoT 3.3). Messages supply information, not authority. The former Codex queue relay is retired; its historical trials do not authorize a new relay or watcher. RoR-31 ends RoR-30; current requests and authority are evaluated under PoT, not a standing ledger rule. No new communication capability is installed by this amendment. The queued messages measured on 2026-11-30 were single sends through the Codex program's own command, with nothing standing installed; the contract of that route is the Control room's communications canon, which the operator has yet to ratify, and until then this line describes the present routes and is not a rule.
 - **Attribution.** Relayed text is attributed to its real author; "verbatim" only for the author's own words.
 - **House style.** No contractions. Deviations reported as counts.
@@ -360,7 +361,7 @@ specification records the implementation boundary; PoT 6.1.2 governs wiring.
 2. Finish the current step if it is short; otherwise stop at a clean point. Start nothing new and material.
 3. Write the closing handoff: work in flight, open promises, owners, first steps for the successor.
 4. Write any idea learned that stays true as a leaf (`mind.py add`), and supersede or retire your own leaves that no longer hold. No approval is asked.
-5. Tell the operator the resident is ready for rotation. The Integrator's desk runs it; for the Integrator or the Session Continuity Manager, the Contractor the operator assigns runs it (PoT 4.1.4, 4.2.3).
+5. Tell the operator the resident is ready for rotation. The Session Continuity Manager's desk runs it; for the Integrator or the Session Continuity Manager, the Contractor the operator assigns runs it (PoT 4.1.4, 4.2.3).
 
 **Codex and Copilot residents.** Codex CLI 0.166 documents the same hook (Joe Codex, `joe.md`); the PyCharm path is untested, so it is tried on one Codex resident before anyone relies on it. Until then, and for Copilot, the operator pastes the card. For a Codex resident in CC GUI the card is the operator's Closeout card prompt (section 9); a Codex resident open in the plugin can also be sent the card as a queued message (section 1, the line that a file proves no delivery).
 
@@ -477,16 +478,20 @@ There is no live rotation or provider-load proof.
 Every donor is preserved whole. A rotation, a relabel or a removal never proceeds until custody is verified.
 
 **Two tiers.**
-- **Tier 1, canonical copy:** `<control>/Backup/Codex-Session-Preservation/<batch>/`, on the always-present internal drive.
-- **Tier 2, redundant cold copy:** the same batch on a mounted hot-swap custody drive (interchangeable peers per `DOCTRINE.md` section 8).
+- **Tier 1:** `Backup/<what>-<date>/` on `hard_vol1`.
+- **Tier 2:** the same folder on `hard_vol2`, a separate drive.
+
+**Where the older batches are.** They stood under `Codex-Session-Preservation/` until 2026-11-28, and older records still say so. They were then packed into kept sets: `archives/sessions/` in this room, and whole on both drives. `python3 -I -B ops/bin/pack show` lists the sets, newest first, each with its own record and manifest. A copy of every resident's thread, made on 2026-12-16, is in `Backup/Resident-Threads-20261216/` on both drives.
+
+**The number of copies.** Two drives is the rule: the operator's ruling of 2026-12-16 (digest 1815c4ed, kept in the Session Continuity Manager's session-mcp case). It replaces the rulings of 2026-11-08 and 2026-11-11, which named three custody roots on three disks, and it is what PoT 5.3.3 asks: two verified copies on different drives. The room's own copy stands beside them and is not counted.
 
 **The batch.** One folder per operation, named for what and when (for example `central-donors-20261026/`, `claudio-spare-relabel-20261030/`), holding the files and a `SHA256SUMS` file. Verification is a fresh hash of every file in both tiers against `SHA256SUMS`, with tier 2 read directly from the drive, never assumed from the copy step.
 
 **What goes into custody for a rotation:** the donor's closed copy, unmodified; the pristine destination; the successor; the capsule; the gate output; externalized media; the registry and launcher binding before the change.
 
-**Drive health.** The failing drive was replaced by 2026-11-11, and the map names the three roots that hold custody now. Drive health is read before a custody act and reported to the operator on a change. A copy on a medium known to be failing is still read back directly and hashed (PoT 5.3.3); a mismatch is a stop, not a warning.
+**Drive health.** The failing drive was replaced by 2026-11-11, and the map says where custody stands now. Drive health is read before a custody act and reported to the operator on a change. A copy on a medium known to be failing is still read back directly and hashed (PoT 5.3.3); a mismatch is a stop, not a warning.
 
-[PLACEHOLDER: the current location of `PRESERVATION_MANIFEST.md` named in `DOCTRINE.md` section 8 (not found at the top two levels of `Backup/` on 2026-10-30). Owner: Claude Shannon.]
+The one list of holdings that `DOCTRINE.md` section 8 names, `PRESERVATION_MANIFEST.md`, was looked for on 2026-12-16 and not found. Each set and each batch carries its own manifest instead.
 
 The receipt for each operation names the exact custody paths and hashes. Permanent deletion is never the default. Packing a finished case into `archives/sessions/` is filing, not verified custody.
 
@@ -580,7 +585,7 @@ Also:
 | --- | --- |
 | `ops/etc/resident-identities.json` | the registry: who each resident is (read only here) |
 | `ops/lib/scripts/` | the tools |
-| `ops/bin/` | entry points (`help`, `template`), adapted from STELA |
+| `ops/bin/` | entry points (`open`, `help`, `template`, `pack`), after STELA |
 | `ops/src/` | templates and runbook assets |
 | `docs/ops/specs/` | specs: `scripts/`, `binaries/`, `runbook/`, `tools/test/` |
 | `docs/ops/registry/` | registries |
@@ -597,7 +602,7 @@ Also:
 | `logs/open/ledger.jsonl` | the read-in's private ledger: one line per complete OPEN, with the hashes of the law it showed |
 | `MIND.md`, `archives/mind/`, `logs/mind/ledger.jsonl` | the mind: index, leaves and ledger (out of Git) |
 | `archives/receipts/` | durable receipts; only explicitly admitted redacted copies are tracked |
-| `Backup/Codex-Session-Preservation/<batch>/` (under `<control>`) | tier-1 custody |
+| `Backup/<what>-<date>/` on `hard_vol1` and `hard_vol2` | custody, section 7 |
 | `storage/lab/` | the other residents' lab folders, in custody, kept until their owners say; `storage/candidates/` is in custody and gone; new ephemeral work uses `var/tmp/` |
 
 ---

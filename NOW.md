@@ -1,40 +1,35 @@
 # Session Continuity Command Center
 
-Updated: 2026-11-27, DP-SES-0024: room-owned tool defaults and canon pointers.
+Updated: 2026-12-16, DP-SES-0036: the front door brought up to date.
 Status: active current-state board. At most 40 lines of at most 200 characters, checked by `ops/bin/help --test`.
-Detail: `archives/board-history-20261107.md`, the manual and `archives/receipts/`. This board grants no live act.
+Detail: the manual, `archives/packets/` and `archives/receipts/`. This board grants no live act.
 
 ## Now
 
+- **Read-in:** the same for a new resident and an old one: `docs/START-HERE.md`.
 - **Repository:** `nooksee/Sessions`, public; `main` protected (strict `sessions-gates`); a change lands only as one dispatch packet (PoT 6.1.4).
-- **Team:** a packet's leaf names by registry key who carries each function: Integrator, Contractor, Auditor, Orchestrator (PoT 6.1.4). Start with `ops/bin/open`, then `packet.py status`.
+- **Team:** a packet's leaf names by registry key who carries each function: Integrator, Contractor, Auditor, Orchestrator (PoT 6.1.4).
 - **Routes:** Claude: session messages. Codex open in the plugin: a queued message, else the operator's paste. Copilot: the operator's paste. No route from Codex to Claude. Present routes, not a rule.
-- **Custody:** ruled as three roots on three disks (2026-11-08, 2026-11-11). Measured 2026-11-27: the user_vol root's folder is on hard_vol1, so two disks hold the three; a ruling is awaited.
-- **Host:** SQLite rolled back to the official 3.45.1-1ubuntu2.8 on 2026-11-07, its .9 pinned out, by the maintenance resident's receipt; the indexer quiet since; its audit is Control's.
+- **Rotation:** `alan-codex` moved to a new chat on 2026-12-16 through Codex's own app server; the operator accepted the resident. First of its kind; the way is in `docs/ops/specs/scripts/rotate.md`.
+- **Residents:** 35 in the registry on 2026-12-16: 19 Codex, 14 Claude, 2 Copilot.
+- **Custody:** the kept sets and a copy of every resident's thread stand on `hard_vol1` and `hard_vol2`, under `Backup/`. Two drives is the rule (operator, 2026-12-16). Manual, section 7.
+- **Host:** Control's; its maintenance resident keeps the software.
 
-## Tracks: the first-wins plan, point B
+## Next
 
-- **Priority,** by the operator 2026-11-09: real rotations; W6 to a native wake and the operator's acceptance.
-- **W3** health desk: measured and corrected; one unregistered family and six Control drift paths open.
-- **W4** cadence: the finite retry passed on 2026-11-07, 4 of 4 dry-run cycles, withdrawn whole, audited.
-- **W4** next: the first real notification, its own named go.
-- **W5** retired 2026-11-09 (#71): no launch wrapper, no notebook, auto memory off in the room; residents wake from their mind and handoff.
-- **Mind:** pointer first (#72, RoR-22): a root index, concept leaves under `archives/mind/`, a write ledger, no per-entry approval.
-- **W6** rotation runner: three review findings and breaks 1 to 5 and 7 merged (#80 to #88), break 6 fixed in the procedure; the disposable exercise needs its named go.
-- **W7** retention: closes each operation after its result; W4's inventory in preparation.
-- **W8** host independence: rests; test paths synthetic; host paths in configuration (#61, #62).
+- `david-codex` is the next to be rotated. It waits for the independent review of the rotation tools (PoT 6.1.3) and the operator's word.
+- The tools of the Codex rotation get a home under `ops/`, with a spec and a suite.
+- The prompt masters take the operator's present set, with blanks, for all three panels.
 
 ## Open
 
-- Of two 6 TB drives, one is in as hard_vol2 and the failing drive is out of the host; the other replaces an old one as it arrives; 42 sets on one drive wait for George Friend, standing down.
-- The parent was reorganised from 2026-11-26: seven room folders moved under `projects/`, one renamed. Registry rows keep a room's old path until its residents are rewired; that work began 2026-11-27.
-- The room rounds wrapper reports patient health only, without an external detector. No rounds timer is installed; measured 2026-11-27, its log last written 2026-11-15.
-- RoR-31 ends RoR-9, RoR-13, RoR-20, RoR-24, RoR-25, RoR-27, RoR-29 and RoR-30. Historical entries remain unchanged; current authority is PoT.
-- The roles of PoT 4.1.3 and 4.1.4 are Integrator and Contractor (RoR-28): each resident retires or supersedes its own mind leaves and trims its own handoff where they carry an earlier name.
-- Parked until the first real rotation: a proposal to bound handoffs; what the residents' running deviation counts are made of.
-- The README first screen and two `storage/lab/` folders: Central's word.
+- 17 registry rows name a room's old folder. The correction needs independent review and the operator's named go.
+- The clinic's rounds have no timer. Its log was last written on 2026-11-29; a timer needs review and a named go.
+- The mind and the handoffs: a proposal to bound handoffs is due, now that a real rotation is accepted. The Session Continuity Manager's own was cut to one page on 2026-12-16.
+- A closeout notice has not been sent for real, and no closeout hook is installed. Each needs its own named go.
+- The tracks of November (W3, W4, W6, W7, W8) are at rest; none has a packet. Their last board is `NOW.md` at commit 02bfb30.
+- `storage/lab/`: the other residents' folders stay until their owners say.
 
-## Read-in
+## Later
 
-- **Read-in:** `ops/bin/open` after every wake and at each shift; it shows the law from `main`, by function, and records it; `--roster` shows who is on shift.
-- `bash ops/bin/help read` gives the order of the files. Law: `PoT.md`. Ledger: `RoR.md`. Methods: `docs/MANUAL.md`.
+- STELA's `llms` files and their engine for the read-in: a project of its own, by the operator's word of 2026-12-16.
