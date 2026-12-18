@@ -32,11 +32,11 @@ The front door says what is true on 2026-12-16, and the read-in is one path, the
 
 ## Results
 
-- Closed: 2026-12-17T02:40:22Z
+- Closed: 2026-12-18T07:49:50Z
 - Contractor: joe-codex
 - Paths changed: 9
 - Deviations: 0
-- Tree: tree b8d7313e0afe2f847b177430b22a49fbc9da4a8f
+- Tree: tree 8b8e2d44df95fb9b66da6e4ae92c9796a7147e8c
 - Gate: exit 0 in 1 s: tools/test/test_alerts.py
 - Gate: exit 0 in 0 s: tools/test/test_alerts_arity.py
 - Gate: exit 0 in 0 s: tools/test/test_anchor.py
@@ -65,56 +65,54 @@ The front door says what is true on 2026-12-16, and the read-in is one path, the
 - Gate: exit 0 in 0 s: tools/test/test_janitor.py
 - Gate: exit 0 in 0 s: tools/test/test_limits.py
 - Gate: exit 0 in 0 s: tools/test/test_media.py
-- Gate: exit 0 in 8 s: tools/test/test_mind.py
+- Gate: exit 0 in 7 s: tools/test/test_mind.py
 - Gate: exit 0 in 0 s: tools/test/test_miner.py
-- Gate: exit 0 in 2 s: tools/test/test_myself.py
+- Gate: exit 0 in 1 s: tools/test/test_myself.py
 - Gate: exit 0 in 1 s: tools/test/test_name_counts.py
-- Gate: exit 0 in 3 s: tools/test/test_notice.py
+- Gate: exit 0 in 2 s: tools/test/test_notice.py
 - Gate: exit 0 in 2 s: tools/test/test_open.py
 - Gate: exit 0 in 0 s: tools/test/test_pack.py
-- Gate: exit 0 in 44 s: tools/test/test_packet.py
+- Gate: exit 0 in 41 s: tools/test/test_packet.py
 - Gate: exit 0 in 2 s: tools/test/test_prepare.py
 - Gate: exit 0 in 0 s: tools/test/test_pressure.py
 - Gate: exit 0 in 0 s: tools/test/test_prime.py
 - Gate: exit 0 in 0 s: tools/test/test_pycharm.py
-- Gate: exit 0 in 12 s: tools/test/test_redact.py
+- Gate: exit 0 in 9 s: tools/test/test_redact.py
 - Gate: exit 0 in 0 s: tools/test/test_reid.py
 - Gate: exit 0 in 0 s: tools/test/test_resources.py
 - Gate: exit 0 in 0 s: tools/test/test_retention.py
 - Gate: exit 0 in 0 s: tools/test/test_role_names.py
 - Gate: exit 0 in 1 s: tools/test/test_ror_join.py
-- Gate: exit 0 in 323 s: tools/test/test_rotate.py
+- Gate: exit 0 in 342 s: tools/test/test_rotate.py
 - Gate: exit 0 in 0 s: tools/test/test_rotation.py
 - Gate: exit 0 in 2 s: tools/test/test_rounds.py
 - Gate: exit 0 in 0 s: tools/test/test_sandbox.py
 - Gate: exit 0 in 0 s: tools/test/test_successor.py
 - Gate: exit 0 in 0 s: tools/test/test_tablet.py
-- Gate: exit 0 in 3 s: tools/test/test_take.py
+- Gate: exit 0 in 2 s: tools/test/test_take.py
 - Gate: exit 0 in 0 s: tools/test/test_telemetry.py
 - Gate: exit 0 in 0 s: tools/test/test_transcripts.py
 - Gate: exit 0 in 0 s: tools/test/test_vitals.py
 - Gate: exit 0 in 0 s: tools/test/test_watch.py
 - Gate: exit 0 in 0 s: tools/test/test_workers.py
 - Gate: exit 0 in 0 s: ops/bin/help --test
-- Gate: exit 0 in 2 s: ops/bin/template --test
+- Gate: exit 0 in 1 s: ops/bin/template --test
 
 ## Narrative
 
-Applied the pinned front-door patch and read the complete resulting diff across the nine scoped documents. The entry pages now point to one five-step resident read-in, and the board, team and owner descriptions follow the packet objective. The custody explanations record the cited two-drive ruling and distinguish current locations from historical records. Verified the patch digest and the worktree status showing nine changed paths and zero outside scope; the packet adds no tool and changes no tests or law. No new enforcement code or deferred structural implementation is introduced; protocol deviations: zero.
+Applied the pinned second rework to the human reader line in START-HERE, preserving the other eight document changes and the first rework. The human path now explicitly reads PoT, CONTEXT and CONSTRAINTS before the Record of Record, board, map, manual and task specification, closing the common-order gap recorded by the Auditor. Verified the correction patch digest, the requested resulting document digest and zero changed paths outside scope. The packet adds no tool and changes no tests or law; no enforcement code or deferred structural implementation is introduced. Protocol deviations: zero.
 
 ## Audit
 
 - Verdict: PASS
 - Auditor: claude-bernard
-- Audited: 2026-12-17T21:36:32Z
-- Tree: tree b8d7313e0afe2f847b177430b22a49fbc9da4a8f
+- Audited: 2026-12-18T07:58:07Z
+- Tree: tree 8b8e2d44df95fb9b66da6e4ae92c9796a7147e8c
 
 ## Audit note
 
-PASS.
+PASS on tree 8b8e2d44df95.
 
-Shown: base plus change.patch (digest 76affd4f) equals tree b8d7313e0afe in all nine files; 9 paths, 0 outside scope; documents only; my own gate run 60 of 60 exit 0.
+Measured: against the tree that I failed, tree 82efd63a0cf9, only docs/START-HERE.md differs, and only in the line for a person. That line now names PoT.md, ops/lib/manifests/CONTEXT.md and ops/lib/manifests/CONSTRAINTS.md before steps 4 and 5, which answers F1 and the order of CONTEXT X01. Both named files exist in the tree. The page digest a76aeb2693d6 equals the request. Against base the tree still changes the nine scoped paths and nothing else. My own gate run on an export of this tree: 60 of 60 exit 0.
 
-Measured against the host, the statements hold: 35 registry rows (19 Codex, 14 Claude, 2 Copilot); 17 rows whose room folder is gone; the five seats of the team table as the registry has them; the rounds log last written 2026-11-29; a thread copy for all 35 residents on both drives; all 185 kept sets of the room on both drives, names and sizes equal; the ruling on two drives at digest 1815c4ed, in line with PoT 5.3.3; the board within its limits. The five steps agree with the entry file for Claude residents and with CONTEXT X01 and X04, and every page and command they name is there.
-
-For a later packet, not blocking: the Manual now gives a rotation to the desk of the Session Continuity Manager. That follows PoT 4.1.12 and the saved prompts. The canonical closeout card does not yet: ops/src/reports/closeout.md.tpl, ops/lib/scripts/closeout.py and docs/ops/specs/scripts/closeout.md still name the desk of the Integrator (PoT 7.2). No hook is installed, so only a card rendered by hand shows it. The older pages that give the former runtime path (repository.md, Manual section 10) can follow at the same time.
+Standing from my earlier PASS on tree b8d7313e0afe, for a later packet and not blocking: the canonical closeout card (template slot note, closeout.py rotation_writer, its spec) still names the desk of the Integrator, where the Manual now names the Session Continuity Manager (PoT 7.2).
